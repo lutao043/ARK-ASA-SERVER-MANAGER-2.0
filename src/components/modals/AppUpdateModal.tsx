@@ -285,7 +285,7 @@ export default function AppUpdateModal({ isOpen, onClose }: AppUpdateModalProps)
                                     target="_blank"
                                     rel="noreferrer"
                                     className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl border border-slate-700 transition-colors"
-                                    title="Open GitHub Release Page"
+                                    title={t('appUpdate.openReleasePage')}
                                 >
                                     <ExternalLink className="w-4 h-4" />
                                 </a>

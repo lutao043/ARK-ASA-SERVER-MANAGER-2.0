@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import './i18n';
+import i18n from './i18n';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster, ToastBar, toast } from 'react-hot-toast';
 import { X, Check, AlertCircle, Info, Loader2 } from 'lucide-react';
@@ -125,7 +125,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
                                         <button
                                             onClick={() => toast.dismiss(t.id)}
                                             className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 active:scale-95 transition-all duration-150 ml-1.5 focus:outline-none shrink-0"
-                                            aria-label="Close notification"
+                                            aria-label={i18n.t('common.closeNotification')}
                                         >
                                             <X className="w-3.5 h-3.5" />
                                         </button>

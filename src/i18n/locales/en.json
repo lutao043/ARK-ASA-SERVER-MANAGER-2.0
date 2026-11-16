@@ -133,7 +133,8 @@
     "folder": "Folder",
     "file": "File",
     "serverOffline": "Server Offline",
-    "serverRunning": "Server Online"
+    "serverRunning": "Server Online",
+    "closeNotification": "Close notification"
   },
   "discord": {
     "title": "Discord Bridge",
@@ -380,7 +381,49 @@
     "timedShutdown": "Timed Shutdown",
     "timedShutdownDesc": "Countdown with broadcasts",
     "updateAvailable": "Update Available",
-    "updating": "Updating..."
+    "updating": "Updating...",
+    "statsSummary": "{{total}} servers • {{online}} online • {{archived}} archived",
+    "sortBy": "Sort by: {{sortBy}}",
+    "statusFilter": "Status Filter",
+    "folders": "Folders",
+    "noFoldersYet": "No folders yet",
+    "pinnedServers": "Pinned Servers",
+    "archivedServers": "Archived Servers",
+    "activeServers": "Active Servers",
+    "noArchivedServers": "No archived servers",
+    "toasts": {
+      "archived": "Server archived",
+      "restored": "Server restored"
+    },
+    "card": {
+      "unpinned": "Server unpinned",
+      "pinnedToTop": "Server pinned to top",
+      "favoriteRemoved": "Removed from favorites",
+      "favoriteAdded": "Added to favorites",
+      "renamed": "Server renamed",
+      "removeFavorite": "Remove from favorites",
+      "addFavorite": "Add to favorites",
+      "expand": "Expand",
+      "minimize": "Minimize",
+      "unpin": "Unpin",
+      "pinToTop": "Pin to top",
+      "quickRename": "Quick Rename",
+      "archiveServer": "Archive Server",
+      "restoreServer": "Restore Server",
+      "addTags": "Add Tags",
+      "editNotes": "Edit Notes",
+      "archivedBadge": "ARCHIVED",
+      "notesPlaceholder": "Add notes about this server..."
+    },
+    "folder": {
+      "renamed": "Folder renamed",
+      "movedToFolder": "Server moved to folder",
+      "createSubfolder": "Create subfolder",
+      "rename": "Rename"
+    },
+    "organizationWorkspace": "Server Organization Workspace",
+    "directAccess": "DIRECT ACCESS",
+    "closeWorkspace": "Close Workspace"
   },
   "serverManager": {
     "title": "Server Manager",
@@ -578,7 +621,8 @@
       "targetFolderName": "Folder Name",
       "currentLocation": "Current Folder Path",
       "newLocation": "New Path Preview",
-      "destinationDirectory": "Destination Directory"
+      "destinationDirectory": "Destination Directory",
+      "folderNamePlaceholder": "e.g. server1, TheIsland..."
     },
     "conflicts": {
       "hardTitle": "Critical Port Conflict",
@@ -2521,7 +2565,14 @@
     "validationIssues": "Mod Dependency Issues",
     "verified": "Verified",
     "viewOnCurseForge": "View on CurseForge",
-    "watchdog": "Watchdog"
+    "watchdog": "Watchdog",
+    "previousImage": "Previous Image (Left Arrow Key)",
+    "nextImage": "Next Image (Right Arrow Key)",
+    "syncedActiveMods": "Successfully synced and saved {{count}} active mod(s) to server configuration!",
+    "conflictsFound": "{{count}} conflict(s) found!",
+    "conflictsDetected": "{{count}} Mod Conflict(s) Detected",
+    "bulkInstallAllFailed": "Failed to install {{count}} mod(s). Please verify the Mod ID.",
+    "bulkInstallSuccess": "Successfully installed {{count}} mod(s)!"
   },
   "clusterManager": {
     "title": "Cluster Manager",
@@ -2879,7 +2930,9 @@
       "admin": "Admin Commands",
       "alerts": "Alerts",
       "activity": "Activity",
-      "players": "Linked Players"
+      "players": "Linked Players",
+      "audit": "Audit Logs",
+      "diagnostics": "Diagnostics"
     },
     "webhook": {
       "setupTitle": "Webhook Setup",
@@ -2926,6 +2979,16 @@
       "updateDone": {
         "label": "Update Complete Notice",
         "desc": "Notify players that server update has finished and server is back online."
+      },
+      "notify": {
+        "serverAlert": "Server Alert",
+        "restartIn15": "Server restart in 15 minutes",
+        "importantAnnouncement": "Important Announcement",
+        "updateCompleted": "Server updates completed",
+        "emergency": "Emergency",
+        "rebootRequired": "Immediate server reboot required",
+        "maintenance": "Maintenance",
+        "maintenanceBeginning": "Scheduled maintenance beginning"
       }
     },
     "bot": {
@@ -2957,6 +3020,44 @@
           "label": "Show Playtime",
           "sub": "Display playtime stats in lists"
         }
+      },
+      "autoSetup": {
+        "badge": "Zero-Friction Discord Management Center",
+        "title": "Automated Channel & Category Provisioning",
+        "desc": "Invite your Discord bot, then either click <strong>Run Auto-Setup</strong> below or type <code>/setup</code> inside Discord. We automatically create category permissions and provision all 5 dedicated channels:",
+        "run": "Run Auto-Setup",
+        "copyInviteTitle": "Copy OAuth2 Invite Link",
+        "copyInvite": "Copy Invite",
+        "openInvite": "Open Bot Invite in Browser",
+        "tokenRequired": "Bot Token is required for automated setup",
+        "guildRequired": "Discord Server (Guild) ID is required",
+        "success": "Discord channels provisioned and linked successfully!",
+        "failed": "Setup failed",
+        "inviteCopied": "Discord Bot Invite URL copied to clipboard!",
+        "inviteCopyFailed": "Failed to copy invite URL",
+        "inviteGenFailed": "Failed to generate invite URL"
+      },
+      "guildIdPlaceholder": "e.g. 112233445566778899",
+      "dashboardSync": {
+        "title": "Live Dashboard Auto-Sync",
+        "pushNow": "Push Update Now",
+        "interval": "Update Interval:",
+        "refreshed": "Status dashboard embed refreshed in Discord!",
+        "pushFailed": "Failed to push dashboard update"
+      },
+      "channels": {
+        "title": "Channel Routing & Provisioning IDs",
+        "crossChat": "💬 Cross-Chat Channel ID",
+        "crossChatPlaceholder": "Channel ID for in-game & Discord talk",
+        "serverAlerts": "🚨 Server Alerts Channel ID",
+        "serverAlertsPlaceholder": "Channel ID for restarts, crashes, backups",
+        "adminConsole": "🔒 Admin Console Channel ID",
+        "adminConsolePlaceholder": "Private channel for /rcon and audit alerts",
+        "dashboards": "Interactive Live Dashboards",
+        "status": "📊 Status Dashboard Channel",
+        "statusPlaceholder": "Channel ID for Status Dashboard",
+        "roster": "👥 Player Roster Channel",
+        "rosterPlaceholder": "Channel ID for Player Roster"
       }
     },
     "channelConfig": {
@@ -3033,13 +3134,24 @@
       "scheduledTask": {
         "label": "Scheduled Task",
         "desc": "Task executed"
+      },
+      "serverRecovery": {
+        "label": "Server Recovery",
+        "desc": "Intelligent auto-recovery executed"
+      },
+      "scheduledRestarts": {
+        "label": "Scheduled Tasks",
+        "desc": "Scheduled restarts and warnings"
       }
     },
     "activity": {
       "title": "Recent Activity",
       "subtitle": "Last 10 notifications sent",
       "noRecent": "No recent notifications",
-      "desc": "Notifications will appear here"
+      "desc": "Notifications will appear here",
+      "alertType": "Alert",
+      "defaultMessage": "Notification sent to Discord",
+      "testMessage": "Test notification sent successfully"
     },
     "toasts": {
       "initSuccess": "Initialized default cluster for Discord Bot",
@@ -3071,7 +3183,8 @@
       "serverMaintenance": "Server maintenance scheduled",
       "serverRestart": "Server restart in progress...",
       "maintenanceBegins": "Scheduled maintenance beginning",
-      "loadFailed": "Failed to load Discord configuration"
+      "loadFailed": "Failed to load Discord configuration",
+      "saveConfigFailed": "Failed to save config"
     },
     "embeds": {
       "connectionEstablished": "🟢 Connection Established",
@@ -3082,6 +3195,151 @@
       "enabled": "enabled",
       "servers": "🖥️ Servers",
       "configured": "configured"
+    },
+    "header": {
+      "remoteControlPanel": "Remote Control Panel"
+    },
+    "connection": {
+      "connected": "Connected",
+      "disconnected": "Disconnected",
+      "checking": "Checking..."
+    },
+    "adminSection": {
+      "title": "Permissions & Security Tier Guard",
+      "subtitle": "Configure role requirements and anti-spam limits for remote Discord commands",
+      "adminRoles": "Admin Role IDs (Full Control)",
+      "adminRolesDesc": "Members with these Discord roles can perform destructive operations (RCON, Restarts, Backups, Updates).",
+      "moderatorRoles": "Moderator Role IDs (Moderation & Whitelist)",
+      "moderatorRolesDesc": "Members with these roles can inspect players, whitelist, kick, and view dashboards.",
+      "rolePlaceholder": "Role ID 1, Role ID 2",
+      "rateLimitTitle": "Rate Limiter Protection",
+      "maxRequests": "Max Requests",
+      "windowSeconds": "Window (Seconds)",
+      "saveRateLimit": "Save Rate Limit Settings",
+      "saveSecurity": "Save Security Configuration",
+      "rateLimitSaved": "Rate limits updated successfully",
+      "rateLimitSaveFailed": "Failed to save rate limits",
+      "availableServers": "Available Servers & IDs"
+    },
+    "slashCommands": {
+      "title": "Registered Discord Slash Commands",
+      "setup": {
+        "desc": "Auto-create channels & link Discord to server manager"
+      },
+      "status": {
+        "desc": "Interactive server dashboard with real-time gauges & dropdown"
+      },
+      "players": {
+        "desc": "List active online players across all cluster servers"
+      },
+      "player": {
+        "desc": "Inspect player dossier, total playtime, sessions & stats"
+      },
+      "link": {
+        "desc": "Link player Discord profile to Steam/EOS account"
+      },
+      "whitelist": {
+        "desc": "Add player to the cluster server whitelist"
+      },
+      "backup": {
+        "desc": "Save world and trigger immediate server backup"
+      },
+      "rcon": {
+        "desc": "Execute remote RCON console command securely"
+      },
+      "start": {
+        "desc": "Start a specific server instance remotely"
+      },
+      "stop": {
+        "desc": "Gracefully shutdown a server instance"
+      },
+      "restart": {
+        "desc": "Restart a server instance remotely"
+      },
+      "update": {
+        "desc": "Trigger SteamCMD update for server instance"
+      },
+      "kick": {
+        "desc": "Kick a player from the server via RCON"
+      },
+      "ban": {
+        "desc": "Ban a player from the server"
+      }
+    },
+    "players": {
+      "title": "Community Linked Accounts",
+      "subtitle": "Players who linked their Discord to Steam/EOS using <code>/link</code>",
+      "searchPlaceholder": "Search by name, Steam ID, or Discord ID...",
+      "refreshList": "Refresh List",
+      "colSurvivor": "Survivor / Steam",
+      "colDiscord": "Discord Profile",
+      "colLinkedAt": "Linked Date",
+      "colStatus": "Status",
+      "survivorFallback": "Survivor",
+      "justNow": "Just now",
+      "verified": "Verified",
+      "pending": "Pending",
+      "unlink": "Unlink",
+      "emptyTitle": "No linked players yet",
+      "emptyDesc": "Players can link their accounts anytime directly in Discord by running <code>/link steam_id:YOUR_STEAM_ID</code>.",
+      "unlinkedToast": "Player unlinked successfully",
+      "unlinkFailedToast": "Failed to unlink player"
+    },
+    "audit": {
+      "title": "Discord Remote Management Audit Log",
+      "subtitle": "Immutable ledger of administrative actions, RCON commands, and remote operations",
+      "filterAll": "All Actions",
+      "filterRcon": "RCON Commands",
+      "filterRestart": "Server Restarts",
+      "filterBackup": "Backups",
+      "filterWhitelist": "Whitelist Changes",
+      "filterKick": "Kicks / Bans",
+      "refresh": "Refresh Logs",
+      "clear": "Clear History",
+      "colTimestamp": "Timestamp",
+      "colUser": "User",
+      "colAction": "Action",
+      "colResult": "Result",
+      "serverTag": "Server #{{id}}",
+      "clusterWide": "Cluster-wide",
+      "emptyTitle": "No Discord administrative actions recorded yet",
+      "emptyDesc": "All slash commands and button interactions executed via Discord are logged here automatically.",
+      "clearedToast": "Discord audit logs cleared",
+      "clearFailedToast": "Failed to clear audit logs"
+    },
+    "diagnostics": {
+      "title": "Discord Bridge Gateway Diagnostics",
+      "subtitle": "Live WebSocket health, gateway metrics, and channel configuration status",
+      "run": "Run Diagnostics Check",
+      "gateway": "Gateway Connection",
+      "uptime": "Bot Process Uptime",
+      "commands": "Commands Executed",
+      "channelsTitle": "Channel Routing Integrity Check",
+      "channels": {
+        "status": {
+          "name": "Status Dashboard",
+          "desc": "Real-time embed gauges"
+        },
+        "players": {
+          "name": "Player Roster",
+          "desc": "Active survivor table"
+        },
+        "chat": {
+          "name": "Cross-Chat",
+          "desc": "In-game bidirectional relay"
+        },
+        "alerts": {
+          "name": "Server Alerts",
+          "desc": "Crash & restart alerts"
+        },
+        "admin": {
+          "name": "Admin Console",
+          "desc": "Privileged commands & audit"
+        }
+      },
+      "notConfigured": "Not configured",
+      "ready": "Ready",
+      "unset": "Unset"
     }
   },
   "backups": {
@@ -4096,7 +4354,12 @@
         "findSettings": {
           "title": "Find Port Forwarding Settings",
           "content": "Look for \"Port Forwarding\", \"NAT\", \"Virtual Server\", or \"Applications & Gaming\" in your router menu.",
-          "locations": "Common menu locations:"
+          "locations": "Common menu locations:",
+          "paths": {
+            "advanced": "Advanced → Port Forwarding",
+            "natQos": "NAT/QoS → Port Forwarding",
+            "firewall": "Firewall → Port Forwarding"
+          }
         },
         "addRules": {
           "title": "Add Port Forwarding Rules",
@@ -4113,7 +4376,9 @@
             "query": "Steam Query",
             "rcon": "RCON"
           },
-          "tip": "Set \"Internal IP\" or \"Device\" to your computer's local IP address (e.g., 192.168.1.50)"
+          "tip": "Set \"Internal IP\" or \"Device\" to your computer's local IP address (e.g., 192.168.1.50)",
+          "aseOnly": "ASE Only",
+          "asaNote": "<b>ASA Note:</b> ARK: Survival Ascended only requires <b>port 7777 UDP</b>. Unlike ASE, ports 7778 (peer) and 27015 (query) are <em>not</em> needed — the engine handles them internally."
         },
         "save": {
           "title": "Save and Apply",
@@ -4268,7 +4533,13 @@
       "mockLog1": "[RCON] Server auto-save complete.",
       "mockLog2": "[Watchdog] Heartbeat OK. Ping: 24ms",
       "applyCustomNow": "Apply Custom Theme Now",
-      "clickCardHint": "Click any card to load values into studio"
+      "clickCardHint": "Click any card to load values into studio",
+      "swatchTitles": {
+        "background": "Background",
+        "cardSurface": "Card/Surface",
+        "primaryAccent": "Primary Accent",
+        "statusIndicator": "Status Indicator"
+      }
     },
     "diagnosticsTab": {
       "title": "Troubleshooting & Diagnostics",
@@ -4412,6 +4683,10 @@
       "updateHistoryEmpty": "Updates will appear here once installed or skipped.",
       "verified": "Verified",
       "verifyingKey": "Verifying API Key with CurseForge servers..."
+    },
+    "apiKeyCard": {
+      "configurationLabel": "API Key Configuration",
+      "howToGetKey": "How do I get this key?"
     }
   },
   "firewallConfig": {
@@ -4729,7 +5004,15 @@
     "downloadInstaller": "Download Installer",
     "downloadPortable": "Portable ZIP",
     "relaunch": "RESTART NOW",
-    "openGitHub": "DOWNLOAD FROM GITHUB"
+    "openGitHub": "DOWNLOAD FROM GITHUB",
+    "newVersionAvailable": "New version available!",
+    "signatureMismatch": "Update signature mismatch. Please download the latest version manually from GitHub.",
+    "serverUnreachable": "Update server is unreachable (local development / offline)",
+    "discordUpdateTitle": "⚙️ System Update Initiated",
+    "discordUpdateDesc": "The Server Manager is downloading and installing update **v{{version}}**.\nActive game servers will remain online, but manager controls will temporarily restart.",
+    "updatedToast": "Successfully updated to version v{{version}}!",
+    "checkSignatureFailed": "Update check failed: signature verification error.",
+    "checkFailed": "Update check failed: {{error}}"
   },
   "errorBoundary": {
     "title": "Something went wrong",
@@ -5325,7 +5608,9 @@
       "deepl": "DeepL (Requires Auth Key)",
       "google": "Google Translate (Free / Web interface)",
       "libre": "LibreTranslate (Self-Hosted / Open-Source)"
-    }
+    },
+    "steamIdPlaceholder": "e.g. 76561198000000000",
+    "playerNamePlaceholder": "e.g. Survivor"
   },
   "tribeLog": {
     "title": "Tribe Log Viewer",
@@ -5740,7 +6025,8 @@
     "title": "Application Updates",
     "upToDateDesc": "You are currently running the latest version of ARK Server Manager 2.0.",
     "upToDateToast": "Your ARK Server Manager is up to date!",
-    "updateReady": "UPDATE READY"
+    "updateReady": "UPDATE READY",
+    "openReleasePage": "Open GitHub Release Page"
   },
   "titleBar": {
     "checkUpdates": "Check Updates",
@@ -7077,7 +7363,10 @@
       "provisioned": "Provisioned",
       "step5Title": "Auto Setup",
       "step5Desc": "Click <b>1-Click Auto Setup</b> or type <c>/setup</c> in Discord to create all channels.",
-      "runSetup": "Run 1-Click Setup"
+      "runSetup": "Run 1-Click Setup",
+      "intentMessageContent": "Message Content",
+      "intentServerMembers": "Server Members",
+      "intentPresence": "Presence Intent"
     },
     "explorer": {
       "title": "Interactive Discord Channel Explorer (`📁 ARK SERVER MANAGER`)",
@@ -9829,7 +10118,8 @@
       "totalConversion": "Total Conversion ID",
       "trackedFiles": "Tracked Source Configuration Files",
       "useStore": "Use Store",
-      "warning": "Warning:"
+      "warning": "Warning:",
+      "localIpPlaceholder": "e.g. 192.168.1.100"
     },
     "dashboard": {
       "active": "Active",
@@ -10331,7 +10621,8 @@
       "tipsTitle": "Troubleshooting Tips:",
       "toggleConsole": "Toggle Console",
       "toggleTimestamps": "Toggle Timestamps",
-      "waitingOutput": "Waiting for SteamCMD output..."
+      "waitingOutput": "Waiting for SteamCMD output...",
+      "sessionNamePlaceholder": "My ASE Server"
     },
     "levelGenerator": {
       "applyDinoRamp": "Apply Dino XP Ramp",
@@ -10547,7 +10838,10 @@
       "viewWorkshop": "View on Workshop",
       "workshopId": "Workshop ID",
       "workshopIdPlaceholder": "Enter Steam Workshop ID (e.g. 731604991)",
-      "workshopMod": "Steam Workshop Mod"
+      "workshopMod": "Steam Workshop Mod",
+      "modThumbnailAlt": "Mod Thumbnail",
+      "modPreviewAlt": "Mod Preview",
+      "modDetailHeaderAlt": "Mod Detail Header"
     },
     "playerManager": {
       "addAdmin": "Add Admin",
@@ -10613,7 +10907,9 @@
       "updateFailed": "Failed to update configuration: {{error}}",
       "whitelist": "Whitelist",
       "whitelisted": "Whitelisted",
-      "exportAs": "Export {{format}}"
+      "exportAs": "Export {{format}}",
+      "steamIdPlaceholder": "e.g. 76561198000000000",
+      "epicIdPlaceholder": "e.g. 0002f23..."
     },
     "pluginManager": {
       "active": "Active",
@@ -10958,7 +11254,8 @@
       "tryDifferent": "Try a different search term.",
       "updateAvailableTip": "New update available on Steam! Click Update Server to install.",
       "updatingFiles": "Updating Files...",
-      "visualEditor": "Visual Config Editor"
+      "visualEditor": "Visual Config Editor",
+      "joinFailed": "Failed to join server: {{error}}"
     },
     "serverOrganization": {
       "saveConfig": "Save Configuration",
@@ -11077,6 +11374,84 @@
       "scanning": "Scanning IGD...",
       "subtitle": "Automatically map query and game ports on your home router for server visibility.",
       "unmapped": "Successfully Unmapped"
+    },
+    "discordBot": {
+      "subtitle": "Bridge your ASE servers to Discord with webhook alerts and remote control bot configurations.",
+      "tabs": {
+        "webhookAlerts": "Webhook Alerts"
+      },
+      "statusLabel": "Status:",
+      "status": {
+        "checking": "Checking",
+        "connected": "Connected",
+        "disconnected": "Disconnected"
+      },
+      "webhook": {
+        "connectionTitle": "Webhook Connection",
+        "connectionDesc": "Specify your Discord channel webhook URL",
+        "save": "Save Configurations"
+      },
+      "alerts": {
+        "subscriptionsTitle": "Alert Subscriptions",
+        "subscriptionsDesc": "Toggle events to post directly to your webhook channel",
+        "serverRecoveryDesc": "Intelligent auto-recovery executed"
+      },
+      "bot": {
+        "advancedTitle": "Advanced Discord Bot Integration",
+        "advancedDesc": "Configure a serenity-based Discord bot for real-time status reporting and RCON execution",
+        "step1Title": "Create Application",
+        "step1Desc": "Go to the <1>Discord Developer Portal</1>, click \"New Application\", name it, and retrieve your Client ID.",
+        "step2Title": "Add Bot Account",
+        "step2Desc": "Go to the \"Bot\" tab, click \"Add Bot\", copy the bot token, and enable **Server Members Intent** under \"Privileged Gateway Intents\".",
+        "step3Title": "Invite and Connect",
+        "step3Desc": "Enter the Bot Token and Client ID below, save, click \"Invite Bot\" to authorize it to your guild, and start the bridge process.",
+        "clientIdLabel": "Discord Client ID",
+        "tokenLabel": "Discord Bot Token",
+        "clientIdPlaceholder": "Enter Discord application client ID...",
+        "save": "Save Bot Configuration"
+      },
+      "toasts": {
+        "webhookSaved": "Webhook alerts saved successfully",
+        "webhookSaveFailed": "Failed to save webhook settings",
+        "enterWebhookFirst": "Please enter a Webhook URL first",
+        "testSent": "Test message sent to Discord!",
+        "testFailed": "Failed to send test message: {{error}}",
+        "botSaved": "Discord Bot configuration saved",
+        "botSaveFailed": "Failed to save bot settings",
+        "clientIdRequired": "Please enter a Discord Client ID",
+        "inviteOpened": "Opened bot invite URL in browser",
+        "inviteFailed": "Failed to generate invite URL: {{error}}"
+      }
+    },
+    "configBackup": {
+      "title": "Config Backup History",
+      "subtitle": "Restore previously saved configuration bundles",
+      "selectServer": "Please select a server to manage config backups",
+      "fetching": "Fetching backups...",
+      "empty": "No configuration backups found",
+      "emptyDesc": "Create a backup to protect your custom difficulty offsets, dino multipliers, and server rules.",
+      "zipArchive": "ZIP Archive",
+      "unknownDate": "Unknown Date",
+      "safeTitle": "Safe Operations Only",
+      "safeDesc": "Restoring a backup only edits configuration files. Player character databases and save-game structures will not be modified.",
+      "loadFailed": "Failed to load configuration backups",
+      "created": "Backup {{filename}} created successfully",
+      "confirmRestore": "Are you absolutely sure you want to restore the backup \"{{filename}}\"? This will overwrite all your current configurations.",
+      "restored": "Configuration restored successfully"
+    },
+    "iniEditor": {
+      "searchResults": "Search Results",
+      "noSearchResults": "No settings found matching \"{{query}}\"",
+      "selectServer": "Please select a server to edit configurations",
+      "saveIni": "Save INI",
+      "rawLoading": "Loading raw configuration...",
+      "rawPlaceholder": "; Add your configuration lines here...",
+      "rawSaved": "{{file}} saved successfully",
+      "rawSaveFailed": "Failed to save INI: {{error}}",
+      "rawReloaded": "Configuration reloaded from server",
+      "rawReloadFailed": "Failed to reload INI: {{error}}",
+      "unsavedSwitch": "You have unsaved changes. Switch file anyway?",
+      "rawTip": "Tip: Direct manual edits override visual sliders. Ensure your syntax matches standard UE4 INI structures: <0>[SectionName]</0> followed by <1>Key=Value</1>."
     }
   },
   "itemStackEditor": {
@@ -11220,5 +11595,17 @@
       "configKey": "Fill in the key and section of every config change",
       "eventChanges": "Add at least one config change for the event"
     }
+  },
+  "serverSearchFilter": {
+    "searchPlaceholder": "Search servers by name, map, or session...",
+    "sortBy": "Sort: {{sort}}",
+    "filters": "Filters",
+    "map": "Map",
+    "sortLastActivity": "Last Activity",
+    "sortUptime": "Uptime",
+    "sortPlayerCount": "Player Count",
+    "sortCreatedDate": "Created Date",
+    "sortLastStarted": "Last Started",
+    "showing": "Showing <b>{{filtered}}</b> of <b>{{total}}</b> servers"
   }
 }

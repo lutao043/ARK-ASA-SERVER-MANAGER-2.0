@@ -560,7 +560,7 @@ export default function ASEInstallWizard({ onClose }: Props) {
                           className="w-full px-4 py-3 bg-slate-800/60 border border-white/10 rounded-xl text-amber-400 font-mono text-sm placeholder-slate-600 focus:outline-none focus:border-amber-500/40 transition-all" />
                       </div>
                       <label className="block"><span className="text-xs font-medium text-slate-400 mb-1.5 block uppercase tracking-wider">{t('ase.installWizard.sessionNameLabel', 'Session Name (Browser Display)')}</span>
-                        <input type="text" value={sessionName} onChange={e => setSessionName(e.target.value)} placeholder="My ASE Server"
+                        <input type="text" value={sessionName} onChange={e => setSessionName(e.target.value)} placeholder={t('ase.installWizard.sessionNamePlaceholder')}
                           className="w-full px-4 py-3 bg-slate-800/60 border border-white/10 rounded-xl text-white placeholder-slate-600 focus:outline-none focus:border-amber-500/40 transition-all text-sm" />
                       </label>
                       <div>

@@ -402,13 +402,13 @@ export default function AppearanceSettings() {
                                         <div className="pt-2 border-t border-[var(--border)] flex items-center justify-between text-xs text-[var(--text-secondary)]">
                                             <span className="font-semibold">{t('settings.appearance.palette', 'Palette Swatches')}</span>
                                             <div className="flex items-center gap-1.5">
-                                                <span className="w-4 h-4 rounded-full border border-black/20 dark:border-white/20 shadow-sm" style={{ backgroundColor: colors.background }} title="Background" />
-                                                <span className="w-4 h-4 rounded-full border border-black/20 dark:border-white/20 shadow-sm" style={{ backgroundColor: colors.card }} title="Card/Surface" />
-                                                <span className="w-4 h-4 rounded-full border border-black/20 dark:border-white/20 shadow-sm" style={{ backgroundColor: colors.accent }} title="Primary Accent" />
+                                                <span className="w-4 h-4 rounded-full border border-black/20 dark:border-white/20 shadow-sm" style={{ backgroundColor: colors.background }} title={t('settings.appearance.swatchTitles.background')} />
+                                                <span className="w-4 h-4 rounded-full border border-black/20 dark:border-white/20 shadow-sm" style={{ backgroundColor: colors.card }} title={t('settings.appearance.swatchTitles.cardSurface')} />
+                                                <span className="w-4 h-4 rounded-full border border-black/20 dark:border-white/20 shadow-sm" style={{ backgroundColor: colors.accent }} title={t('settings.appearance.swatchTitles.primaryAccent')} />
                                                 {colors.accentSecondary && (
-                                                    <span className="w-4 h-4 rounded-full border border-black/20 dark:border-white/20 shadow-sm" style={{ backgroundColor: colors.accentSecondary }} title="Secondary Accent" />
+                                                    <span className="w-4 h-4 rounded-full border border-black/20 dark:border-white/20 shadow-sm" style={{ backgroundColor: colors.accentSecondary }} title={t('settings.appearance.secondaryAccent')} />
                                                 )}
-                                                <span className="w-4 h-4 rounded-full border border-black/20 dark:border-white/20 shadow-sm" style={{ backgroundColor: colors.statusSuccess }} title="Status Indicator" />
+                                                <span className="w-4 h-4 rounded-full border border-black/20 dark:border-white/20 shadow-sm" style={{ backgroundColor: colors.statusSuccess }} title={t('settings.appearance.swatchTitles.statusIndicator')} />
                                             </div>
                                         </div>
                                     </div>

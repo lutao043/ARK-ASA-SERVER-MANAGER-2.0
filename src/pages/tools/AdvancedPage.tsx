@@ -458,7 +458,7 @@ export default function AdvancedPage() {
                         <div className="flex items-start gap-2.5 p-3.5 bg-amber-500/10 border border-amber-500/30 rounded-xl">
                             <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
                             <div className="text-xs">
-                                <p className="font-bold text-amber-400">Conditional -mods= configuration detected</p>
+                                <p className="font-bold text-amber-400">{t('ase.advanced.modsDetected')}</p>
                                 <p className="text-amber-500/90 mt-0.5">
                                     <Trans
                                         i18nKey="advanced.modsNote"

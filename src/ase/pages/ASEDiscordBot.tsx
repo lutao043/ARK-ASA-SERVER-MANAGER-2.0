@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useTranslation, Trans } from 'react-i18next';
 import {
   MessageSquare, Bell, Send, CheckCircle, Loader2, AlertTriangle,
   Users, RefreshCw, Shield, Bot,
@@ -10,26 +11,27 @@ import toast from 'react-hot-toast';
 
 interface AlertConfig {
   key: string;
-  label: string;
-  description: string;
+  labelKey: string;
+  descKey: string;
   icon: React.ComponentType<{ className?: string }>;
   enabled: boolean;
   category: 'server' | 'player' | 'system';
 }
 
 const DEFAULT_ALERTS: AlertConfig[] = [
-  { key: 'serverStart', label: 'Server Start', description: 'Server comes online', icon: PlayCircle, enabled: true, category: 'server' },
-  { key: 'serverStop', label: 'Server Stop', description: 'Server goes offline', icon: StopCircle, enabled: true, category: 'server' },
-  { key: 'serverCrash', label: 'Server Crash', description: 'Unexpected shutdown', icon: AlertTriangle, enabled: true, category: 'server' },
-  { key: 'serverUpdate', label: 'Server Update', description: 'Files updated via SteamCMD', icon: RefreshCw, enabled: true, category: 'server' },
-  { key: 'playerJoin', label: 'Player Join', description: 'Player connects', icon: Users, enabled: false, category: 'player' },
-  { key: 'playerLeave', label: 'Player Leave', description: 'Player disconnects', icon: Users, enabled: false, category: 'player' },
-  { key: 'backupCompletion', label: 'Backup Complete', description: 'Backup finished', icon: Shield, enabled: true, category: 'system' },
-  { key: 'serverRecovery', label: 'Server Recovery', description: 'Intelligent auto-recovery executed', icon: Shield, enabled: true, category: 'system' },
-  { key: 'scheduledRestarts', label: 'Scheduled Tasks', description: 'Scheduled restarts and warnings', icon: Clock, enabled: true, category: 'system' },
+  { key: 'serverStart', labelKey: 'discordBot.alerts.serverStart.label', descKey: 'discordBot.alerts.serverStart.desc', icon: PlayCircle, enabled: true, category: 'server' },
+  { key: 'serverStop', labelKey: 'discordBot.alerts.serverStop.label', descKey: 'discordBot.alerts.serverStop.desc', icon: StopCircle, enabled: true, category: 'server' },
+  { key: 'serverCrash', labelKey: 'discordBot.alerts.serverCrash.label', descKey: 'discordBot.alerts.serverCrash.desc', icon: AlertTriangle, enabled: true, category: 'server' },
+  { key: 'serverUpdate', labelKey: 'discordBot.alerts.serverUpdate.label', descKey: 'discordBot.alerts.serverUpdate.desc', icon: RefreshCw, enabled: true, category: 'server' },
+  { key: 'playerJoin', labelKey: 'discordBot.alerts.playerJoin.label', descKey: 'discordBot.alerts.playerJoin.desc', icon: Users, enabled: false, category: 'player' },
+  { key: 'playerLeave', labelKey: 'discordBot.alerts.playerLeave.label', descKey: 'discordBot.alerts.playerLeave.desc', icon: Users, enabled: false, category: 'player' },
+  { key: 'backupCompletion', labelKey: 'discordBot.alerts.backupComplete.label', descKey: 'discordBot.alerts.backupComplete.desc', icon: Shield, enabled: true, category: 'system' },
+  { key: 'serverRecovery', labelKey: 'discordIntegration.alerts.serverRecovery.label', descKey: 'ase.discordBot.alerts.serverRecoveryDesc', icon: Shield, enabled: true, category: 'system' },
+  { key: 'scheduledRestarts', labelKey: 'discordIntegration.alerts.scheduledRestarts.label', descKey: 'discordIntegration.alerts.scheduledRestarts.description', icon: Clock, enabled: true, category: 'system' },
 ];
 
 export default function ASEDiscordBot() {
+  const { t } = useTranslation();
   const [webhookUrl, setWebhookUrl] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isTesting, setIsTesting] = useState(false);
@@ -97,7 +99,7 @@ export default function ASEDiscordBot() {
         if (dClient) setDiscordClientId(dClient);
       } catch (err) {
         console.error('Failed to load ASE discord config', err);
-        toast.error('Failed to load Discord settings');
+        toast.error(t('discordHub.loadFailed'));
       } finally {
         setIsLoading(false);
       }
@@ -119,11 +121,11 @@ export default function ASEDiscordBot() {
         alertsConfig: JSON.stringify(alertMap)
       });
 
-      toast.success('Webhook alerts saved successfully');
+      toast.success(t('ase.discordBot.toasts.webhookSaved'));
       checkConnection(webhookUrl.trim());
     } catch (err) {
       console.error(err);
-      toast.error('Failed to save webhook settings');
+      toast.error(t('ase.discordBot.toasts.webhookSaveFailed'));
     } finally {
       setIsSaving(false);
     }
@@ -131,7 +133,7 @@ export default function ASEDiscordBot() {
 
   const handleTestWebhook = async () => {
     if (!webhookUrl.trim()) {
-      toast.error('Please enter a Webhook URL first');
+      toast.error(t('ase.discordBot.toasts.enterWebhookFirst'));
       return;
     }
 
@@ -153,10 +155,10 @@ export default function ASEDiscordBot() {
         serverId
       });
 
-      toast.success('Test message sent to Discord!');
+      toast.success(t('ase.discordBot.toasts.testSent'));
     } catch (err) {
       console.error(err);
-      toast.error(`Failed to send test message: ${err}`);
+      toast.error(t('ase.discordBot.toasts.testFailed', { error: err }));
     } finally {
       setIsTesting(false);
     }
@@ -167,10 +169,10 @@ export default function ASEDiscordBot() {
     try {
       await invoke('set_setting', { key: 'ase_discord_bot_token', value: discordToken.trim() });
       await invoke('set_setting', { key: 'ase_discord_client_id', value: discordClientId.trim() });
-      toast.success('Discord Bot configuration saved');
+      toast.success(t('ase.discordBot.toasts.botSaved'));
     } catch (err) {
       console.error(err);
-      toast.error('Failed to save bot settings');
+      toast.error(t('ase.discordBot.toasts.botSaveFailed'));
     } finally {
       setIsBotSaving(false);
     }
@@ -178,7 +180,7 @@ export default function ASEDiscordBot() {
 
   const handleGenerateInvite = async () => {
     if (!discordClientId.trim()) {
-      toast.error('Please enter a Discord Client ID');
+      toast.error(t('ase.discordBot.toasts.clientIdRequired'));
       return;
     }
 
@@ -192,9 +194,9 @@ export default function ASEDiscordBot() {
       } catch {
         window.open(inviteUrl, '_blank');
       }
-      toast.success('Opened bot invite URL in browser');
+      toast.success(t('ase.discordBot.toasts.inviteOpened'));
     } catch (err) {
-      toast.error(`Failed to generate invite URL: ${err}`);
+      toast.error(t('ase.discordBot.toasts.inviteFailed', { error: err }));
     }
   };
 
@@ -218,10 +220,10 @@ export default function ASEDiscordBot() {
           <div className="p-2.5 bg-amber-500/10 rounded-xl">
             <MessageSquare className="w-6 h-6 text-amber-400" />
           </div>
-          Discord Integration
+          {t('discordBot.title')}
         </h1>
         <p className="text-sm text-slate-400 mt-1">
-          Bridge your ASE servers to Discord with webhook alerts and remote control bot configurations.
+          {t('ase.discordBot.subtitle')}
         </p>
       </div>
 
@@ -236,7 +238,7 @@ export default function ASEDiscordBot() {
           }`}
         >
           <Bell className="w-4 h-4" />
-          Webhook Alerts
+          {t('ase.discordBot.tabs.webhookAlerts')}
         </button>
         <button
           onClick={() => setActiveTab('bot')}
@@ -247,7 +249,7 @@ export default function ASEDiscordBot() {
           }`}
         >
           <Bot className="w-4 h-4" />
-          Discord Bot
+          {t('sidebar.discordBot')}
         </button>
       </div>
 
@@ -269,27 +271,27 @@ export default function ASEDiscordBot() {
                     <Radio className="w-5 h-5 text-amber-400" />
                   </div>
                   <div>
-                    <h3 className="font-bold text-white">Webhook Connection</h3>
-                    <p className="text-xs text-slate-400">Specify your Discord channel webhook URL</p>
+                    <h3 className="font-bold text-white">{t('ase.discordBot.webhook.connectionTitle')}</h3>
+                    <p className="text-xs text-slate-400">{t('ase.discordBot.webhook.connectionDesc')}</p>
                   </div>
                 </div>
 
                 {/* Status indicator */}
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-slate-400 font-medium">Status:</span>
+                  <span className="text-xs text-slate-400 font-medium">{t('ase.discordBot.statusLabel')}</span>
                   {connectionStatus === 'checking' && (
                     <span className="flex items-center gap-1.5 px-2.5 py-1 bg-blue-500/10 border border-blue-500/20 text-blue-400 rounded-full text-xs font-semibold">
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" /> Checking
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" /> {t('ase.discordBot.status.checking')}
                     </span>
                   )}
                   {connectionStatus === 'connected' && (
                     <span className="flex items-center gap-1.5 px-2.5 py-1 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded-full text-xs font-semibold">
-                      <CheckCircle className="w-3.5 h-3.5" /> Connected
+                      <CheckCircle className="w-3.5 h-3.5" /> {t('ase.discordBot.status.connected')}
                     </span>
                   )}
                   {connectionStatus === 'disconnected' && (
                     <span className="flex items-center gap-1.5 px-2.5 py-1 bg-rose-500/10 border border-rose-500/20 text-rose-400 rounded-full text-xs font-semibold">
-                      <AlertTriangle className="w-3.5 h-3.5" /> Disconnected
+                      <AlertTriangle className="w-3.5 h-3.5" /> {t('ase.discordBot.status.disconnected')}
                     </span>
                   )}
                 </div>
@@ -297,7 +299,7 @@ export default function ASEDiscordBot() {
 
               <div className="space-y-4">
                 <div className="flex flex-col gap-1.5">
-                  <span className="text-sm font-medium text-slate-300">Webhook URL</span>
+                  <span className="text-sm font-medium text-slate-300">{t('discordIntegration.webhookUrl')}</span>
                   <div className="flex gap-2">
                     <input
                       type="text"
@@ -312,7 +314,7 @@ export default function ASEDiscordBot() {
                       className="px-4 py-3 bg-slate-800/50 hover:bg-slate-700/50 border border-white/10 hover:border-white/20 active:bg-slate-800 rounded-xl text-slate-300 hover:text-white transition-all text-sm font-semibold flex items-center gap-2 disabled:opacity-50"
                     >
                       {isTesting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                      Test
+                      {t('discordBot.webhook.test')}
                     </button>
                     <button
                       onClick={handleSaveWebhook}
@@ -320,7 +322,7 @@ export default function ASEDiscordBot() {
                       className="px-5 py-3 bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-slate-950 font-bold rounded-xl transition-all text-sm flex items-center gap-2 disabled:opacity-50"
                     >
                       {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Shield className="w-4 h-4" />}
-                      Save Configurations
+                      {t('ase.discordBot.webhook.save')}
                     </button>
                   </div>
                 </div>
@@ -330,8 +332,8 @@ export default function ASEDiscordBot() {
             {/* Notification alert toggles */}
             <div className="space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-amber-400 uppercase tracking-wider">Alert Subscriptions</h3>
-                <span className="text-xs text-slate-500">Toggle events to post directly to your webhook channel</span>
+                <h3 className="text-sm font-bold text-amber-400 uppercase tracking-wider">{t('ase.discordBot.alerts.subscriptionsTitle')}</h3>
+                <span className="text-xs text-slate-500">{t('ase.discordBot.alerts.subscriptionsDesc')}</span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -352,7 +354,7 @@ export default function ASEDiscordBot() {
                       </div>
                       <div className="flex-1 space-y-1">
                         <div className="flex items-center justify-between">
-                          <span className="font-semibold text-white text-sm">{alert.label}</span>
+                          <span className="font-semibold text-white text-sm">{t(alert.labelKey)}</span>
                           <div className={`w-8 h-5 rounded-full relative transition-all duration-300 ${
                             alert.enabled ? 'bg-amber-500/20 border-amber-500/30' : 'bg-slate-950 border-white/10'
                           } border`}>
@@ -363,7 +365,7 @@ export default function ASEDiscordBot() {
                             />
                           </div>
                         </div>
-                        <p className="text-xs text-slate-400">{alert.description}</p>
+                        <p className="text-xs text-slate-400">{t(alert.descKey)}</p>
                       </div>
                     </div>
                   );
@@ -386,8 +388,8 @@ export default function ASEDiscordBot() {
                   <Bot className="w-5 h-5 text-amber-400" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-white">Advanced Discord Bot Integration</h3>
-                  <p className="text-xs text-slate-400">Configure a serenity-based Discord bot for real-time status reporting and RCON execution</p>
+                  <h3 className="font-bold text-white">{t('ase.discordBot.bot.advancedTitle')}</h3>
+                  <p className="text-xs text-slate-400">{t('ase.discordBot.bot.advancedDesc')}</p>
                 </div>
               </div>
 
@@ -396,30 +398,30 @@ export default function ASEDiscordBot() {
                 <div className="space-y-2">
                   <div className="flex items-center gap-2">
                     <span className="w-6 h-6 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs font-bold flex items-center justify-center">1</span>
-                    <span className="font-semibold text-white text-sm">Create Application</span>
+                    <span className="font-semibold text-white text-sm">{t('ase.discordBot.bot.step1Title')}</span>
                   </div>
                   <p className="text-xs text-slate-400">
-                    Go to the <span className="text-amber-400 cursor-pointer underline" onClick={() => window.open('https://discord.com/developers/applications', '_blank')}>Discord Developer Portal</span>, click "New Application", name it, and retrieve your Client ID.
+                    <Trans i18nKey="ase.discordBot.bot.step1Desc" defaults='Go to the <1>Discord Developer Portal</1>, click "New Application", name it, and retrieve your Client ID.' components={{ 1: <span className="text-amber-400 cursor-pointer underline" onClick={() => window.open('https://discord.com/developers/applications', '_blank')} /> }} />
                   </p>
                 </div>
 
                 <div className="space-y-2">
                   <div className="flex items-center gap-2">
                     <span className="w-6 h-6 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs font-bold flex items-center justify-center">2</span>
-                    <span className="font-semibold text-white text-sm">Add Bot Account</span>
+                    <span className="font-semibold text-white text-sm">{t('ase.discordBot.bot.step2Title')}</span>
                   </div>
                   <p className="text-xs text-slate-400">
-                    Go to the "Bot" tab, click "Add Bot", copy the bot token, and enable **Server Members Intent** under "Privileged Gateway Intents".
+                    {t('ase.discordBot.bot.step2Desc')}
                   </p>
                 </div>
 
                 <div className="space-y-2">
                   <div className="flex items-center gap-2">
                     <span className="w-6 h-6 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs font-bold flex items-center justify-center">3</span>
-                    <span className="font-semibold text-white text-sm">Invite and Connect</span>
+                    <span className="font-semibold text-white text-sm">{t('ase.discordBot.bot.step3Title')}</span>
                   </div>
                   <p className="text-xs text-slate-400">
-                    Enter the Bot Token and Client ID below, save, click "Invite Bot" to authorize it to your guild, and start the bridge process.
+                    {t('ase.discordBot.bot.step3Desc')}
                   </p>
                 </div>
               </div>
@@ -427,27 +429,27 @@ export default function ASEDiscordBot() {
 
             {/* Inputs Card */}
             <div className="glass-panel p-6 rounded-2xl space-y-6">
-              <h3 className="text-sm font-bold text-amber-400 uppercase tracking-wider">Bot Credentials</h3>
+              <h3 className="text-sm font-bold text-amber-400 uppercase tracking-wider">{t('discordHub.tabs.bot')}</h3>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="flex flex-col gap-1.5">
-                  <span className="text-sm font-medium text-slate-300">Discord Client ID</span>
+                  <span className="text-sm font-medium text-slate-300">{t('ase.discordBot.bot.clientIdLabel')}</span>
                   <input
                     type="text"
                     value={discordClientId}
                     onChange={e => setDiscordClientId(e.target.value)}
-                    placeholder="Enter Discord application client ID..."
+                    placeholder={t('ase.discordBot.bot.clientIdPlaceholder')}
                     className="px-4 py-3 bg-slate-800/50 border border-white/10 rounded-xl text-white font-mono text-xs focus:outline-none focus:border-amber-500/30"
                   />
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                  <span className="text-sm font-medium text-slate-300">Discord Bot Token</span>
+                  <span className="text-sm font-medium text-slate-300">{t('ase.discordBot.bot.tokenLabel')}</span>
                   <input
                     type="password"
                     value={discordToken}
                     onChange={e => setDiscordToken(e.target.value)}
-                    placeholder="Enter Discord bot token..."
+                    placeholder={t('ase.settings.discordTokenPlaceholder')}
                     className="px-4 py-3 bg-slate-800/50 border border-white/10 rounded-xl text-white font-mono text-xs focus:outline-none focus:border-amber-500/30"
                   />
                 </div>
@@ -459,7 +461,7 @@ export default function ASEDiscordBot() {
                   className="px-4 py-2.5 bg-slate-800/50 hover:bg-slate-700/50 border border-white/10 hover:border-white/20 rounded-xl text-slate-300 hover:text-white transition-all text-sm font-semibold flex items-center gap-2"
                 >
                   <Link className="w-4 h-4" />
-                  Invite Bot
+                  {t('discordHub.inviteBot')}
                 </button>
                 <button
                   onClick={handleSaveBot}
@@ -467,7 +469,7 @@ export default function ASEDiscordBot() {
                   className="px-5 py-2.5 bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-slate-950 font-bold rounded-xl transition-all text-sm flex items-center gap-2 disabled:opacity-50"
                 >
                   {isBotSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Settings className="w-4 h-4" />}
-                  Save Bot Configuration
+                  {t('ase.discordBot.bot.save')}
                 </button>
               </div>
             </div>

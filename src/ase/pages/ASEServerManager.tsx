@@ -924,7 +924,7 @@ export default function ASEServerManager() {
                   </button>
 
                   <button
-                      onClick={async (e) => { e.stopPropagation(); try { await joinAseServer(srv.id); toast.success(t('serverManager.joiningServer', 'Launching ARK and connecting...')); } catch (err) { toast.error(`${err}`); } }}
+                      onClick={async (e) => { e.stopPropagation(); try { await joinAseServer(srv.id); toast.success(t('serverManager.joiningServer', 'Launching ARK and connecting...')); } catch (err) { toast.error(t('ase.serverManager.joinFailed', { error: String(err) })); } }}
                       disabled={srv.status !== 'online' && srv.status !== 'running'}
                       className="relative flex items-center justify-center w-10 h-10 rounded-full bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 border border-indigo-500/30 shadow-sm transition-all duration-200 hover:scale-105 active:scale-95 disabled:opacity-30 disabled:pointer-events-none cursor-pointer group/btn"
                       title={t('ase.serverManager.joinDirect', 'Join Server (Direct Connect)')}

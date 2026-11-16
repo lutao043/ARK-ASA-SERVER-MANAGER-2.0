@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useTranslation, Trans } from 'react-i18next';
 import { useAseConfigStore } from '../../stores/aseConfigStore';
 import { Save, RotateCcw, FileText, Loader2 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
@@ -8,6 +9,7 @@ interface RawIniEditorProps {
 }
 
 export default function RawIniEditor({ serverId }: RawIniEditorProps) {
+  const { t } = useTranslation();
   const {
     rawData,
     activeFile,
@@ -35,7 +37,7 @@ export default function RawIniEditor({ serverId }: RawIniEditorProps) {
 
   const handleFileChange = (filename: string) => {
     if (isDirty) {
-      if (!confirm('You have unsaved changes. Switch file anyway?')) {
+      if (!confirm(t('ase.iniEditor.unsavedSwitch'))) {
         return;
       }
     }
@@ -51,9 +53,9 @@ export default function RawIniEditor({ serverId }: RawIniEditorProps) {
     if (!serverId) return;
     try {
       await saveIni(serverId, true);
-      toast.success(`${activeFile} saved successfully`);
+      toast.success(t('ase.iniEditor.rawSaved', { file: activeFile }));
     } catch (e) {
-      toast.error(`Failed to save INI: ${e}`);
+      toast.error(t('ase.iniEditor.rawSaveFailed', { error: String(e) }));
     }
   };
 
@@ -61,9 +63,9 @@ export default function RawIniEditor({ serverId }: RawIniEditorProps) {
     if (!serverId) return;
     try {
       await loadIni(serverId, activeFile);
-      toast.success('Configuration reloaded from server');
+      toast.success(t('ase.iniEditor.rawReloaded'));
     } catch (e) {
-      toast.error(`Failed to reload INI: ${e}`);
+      toast.error(t('ase.iniEditor.rawReloadFailed', { error: String(e) }));
     }
   };
 
@@ -71,7 +73,7 @@ export default function RawIniEditor({ serverId }: RawIniEditorProps) {
     return (
       <div className="flex flex-col items-center justify-center h-full text-slate-400">
         <FileText className="w-12 h-12 mb-3 stroke-1" />
-        <p className="text-sm">Please select a server to edit configurations</p>
+        <p className="text-sm">{t('ase.iniEditor.selectServer')}</p>
       </div>
     );
   }
@@ -103,7 +105,7 @@ export default function RawIniEditor({ serverId }: RawIniEditorProps) {
             className="px-3.5 py-2 text-slate-400 hover:text-white bg-slate-800/60 border border-white/5 hover:border-white/10 rounded-xl text-xs font-medium transition-all flex items-center gap-2"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            Reload
+            {t('ase.playerManager.reload')}
           </button>
           <button
             onClick={handleSave}
@@ -111,7 +113,7 @@ export default function RawIniEditor({ serverId }: RawIniEditorProps) {
             className="px-4 py-2 bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:hover:bg-amber-500 text-slate-900 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all shadow-md shadow-amber-500/10"
           >
             <Save className="w-3.5 h-3.5" />
-            Save INI
+            {t('ase.iniEditor.saveIni')}
           </button>
         </div>
       </div>
@@ -121,7 +123,7 @@ export default function RawIniEditor({ serverId }: RawIniEditorProps) {
         {isLoading ? (
           <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-[2px] flex flex-col items-center justify-center text-slate-400 z-10">
             <Loader2 className="w-8 h-8 animate-spin text-amber-500 mb-3" />
-            <span className="text-sm font-medium">Loading raw configuration...</span>
+            <span className="text-sm font-medium">{t('ase.iniEditor.rawLoading')}</span>
           </div>
         ) : null}
 
@@ -130,14 +132,20 @@ export default function RawIniEditor({ serverId }: RawIniEditorProps) {
           onChange={(e) => handleTextChange(e.target.value)}
           spellCheck={false}
           className="w-full flex-1 p-4 bg-transparent text-slate-200 font-mono text-xs leading-relaxed resize-none focus:outline-none custom-scrollbar overflow-y-auto"
-          placeholder="; Add your configuration lines here..."
+          placeholder={t('ase.iniEditor.rawPlaceholder')}
         />
       </div>
 
       {/* Quick Tips */}
       <div className="text-[11px] text-slate-500 flex items-center gap-2 px-1">
         <span className="w-1.5 h-1.5 rounded-full bg-amber-500/60 animate-pulse shrink-0"></span>
-        <span>Tip: Direct manual edits override visual sliders. Ensure your syntax matches standard UE4 INI structures: <code>[SectionName]</code> followed by <code>Key=Value</code>.</span>
+        <span>
+          <Trans
+            i18nKey="ase.iniEditor.rawTip"
+            defaults="Tip: Direct manual edits override visual sliders. Ensure your syntax matches standard UE4 INI structures: <0>[SectionName]</0> followed by <1>Key=Value</1>."
+            components={[<code />, <code />]}
+          />
+        </span>
       </div>
     </div>
   );

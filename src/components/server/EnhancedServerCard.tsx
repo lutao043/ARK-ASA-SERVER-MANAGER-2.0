@@ -18,6 +18,7 @@ import {
   GitBranch,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import { useTranslation } from 'react-i18next';
 import { useServerOrganizationStore } from '../../stores/serverOrganizationStore';
 import type { Server } from '../../types';
 import { cn } from '../../utils/helpers';
@@ -51,6 +52,7 @@ export const EnhancedServerCard: React.FC<EnhancedServerCardProps> = ({
   onRestore,
   onMoveServer,
 }) => {
+  const { t } = useTranslation();
   const { customizations, updateServerCustomization } = useServerOrganizationStore();
   const customization = customizations.get(server.id);
   
@@ -102,7 +104,7 @@ export const EnhancedServerCard: React.FC<EnhancedServerCardProps> = ({
       }),
       isPinned: !isPinned,
     });
-    toast.success(isPinned ? 'Server unpinned' : 'Server pinned to top');
+    toast.success(isPinned ? t('dashboard.card.unpinned') : t('dashboard.card.pinnedToTop'));
   };
 
   const handleToggleFavorite = () => {
@@ -122,7 +124,7 @@ export const EnhancedServerCard: React.FC<EnhancedServerCardProps> = ({
       }),
       favorite: !isFavorite,
     });
-    toast.success(isFavorite ? 'Removed from favorites' : 'Added to favorites');
+    toast.success(isFavorite ? t('dashboard.card.favoriteRemoved') : t('dashboard.card.favoriteAdded'));
   };
 
   const handleToggleMinimize = () => {
@@ -162,7 +164,7 @@ export const EnhancedServerCard: React.FC<EnhancedServerCardProps> = ({
         }),
         displayName: renameValue,
       });
-      toast.success('Server renamed');
+      toast.success(t('dashboard.card.renamed'));
     }
     setIsRenaming(false);
   };
@@ -258,7 +260,7 @@ export const EnhancedServerCard: React.FC<EnhancedServerCardProps> = ({
                 'p-1.5 rounded transition-colors',
                 isFavorite ? 'bg-yellow-500/20 text-yellow-400' : 'bg-slate-700/50 text-slate-400 hover:bg-slate-600/50'
               )}
-              title={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+              title={isFavorite ? t('dashboard.card.removeFavorite') : t('dashboard.card.addFavorite')}
             >
               <Star className="h-4 w-4" fill={isFavorite ? 'currentColor' : 'none'} />
             </motion.button>
@@ -268,7 +270,7 @@ export const EnhancedServerCard: React.FC<EnhancedServerCardProps> = ({
               whileTap={{ scale: 0.95 }}
               onClick={handleToggleMinimize}
               className="p-1.5 rounded bg-slate-700/50 text-slate-400 hover:bg-slate-600/50 transition-colors"
-              title={isMinimized ? 'Expand' : 'Minimize'}
+              title={isMinimized ? t('dashboard.card.expand') : t('dashboard.card.minimize')}
             >
               {isMinimized ? <Maximize2 className="h-4 w-4" /> : <Minimize2 className="h-4 w-4" />}
             </motion.button>
@@ -281,7 +283,7 @@ export const EnhancedServerCard: React.FC<EnhancedServerCardProps> = ({
                 'p-1.5 rounded transition-colors',
                 isPinned ? 'bg-purple-500/20 text-purple-400' : 'bg-slate-700/50 text-slate-400 hover:bg-slate-600/50'
               )}
-              title={isPinned ? 'Unpin' : 'Pin to top'}
+              title={isPinned ? t('dashboard.card.unpin') : t('dashboard.card.pinToTop')}
             >
               <Pin className="h-4 w-4" fill={isPinned ? 'currentColor' : 'none'} />
             </motion.button>
@@ -312,7 +314,7 @@ export const EnhancedServerCard: React.FC<EnhancedServerCardProps> = ({
                       className="flex w-full items-center gap-2 px-3 py-2 text-sm text-slate-300 hover:bg-slate-700 hover:text-white transition-colors"
                     >
                       <Edit2 className="h-4 w-4" />
-                      Quick Rename
+                      {t('dashboard.card.quickRename')}
                     </button>
                     {!isArchived ? (
                       <button
@@ -323,7 +325,7 @@ export const EnhancedServerCard: React.FC<EnhancedServerCardProps> = ({
                         className="flex w-full items-center gap-2 px-3 py-2 text-sm text-slate-300 hover:bg-slate-700 hover:text-amber-400 transition-colors"
                       >
                         <Archive className="h-4 w-4" />
-                        Archive Server
+                        {t('dashboard.card.archiveServer')}
                       </button>
                     ) : (
                       <button
@@ -334,7 +336,7 @@ export const EnhancedServerCard: React.FC<EnhancedServerCardProps> = ({
                         className="flex w-full items-center gap-2 px-3 py-2 text-sm text-slate-300 hover:bg-slate-700 hover:text-green-400 transition-colors"
                       >
                         <Archive className="h-4 w-4" />
-                        Restore Server
+                        {t('dashboard.card.restoreServer')}
                       </button>
                     )}
                     <button
@@ -342,7 +344,7 @@ export const EnhancedServerCard: React.FC<EnhancedServerCardProps> = ({
                       className="flex w-full items-center gap-2 px-3 py-2 text-sm text-slate-300 hover:bg-slate-700 hover:text-blue-400 transition-colors"
                     >
                       <Tag className="h-4 w-4" />
-                      Add Tags
+                      {t('dashboard.card.addTags')}
                     </button>
                     <button
                       onClick={() => {
@@ -352,7 +354,7 @@ export const EnhancedServerCard: React.FC<EnhancedServerCardProps> = ({
                       className="flex w-full items-center gap-2 px-3 py-2 text-sm text-slate-300 hover:bg-slate-700 hover:text-green-400 transition-colors"
                     >
                       <FileText className="h-4 w-4" />
-                      Edit Notes
+                      {t('dashboard.card.editNotes')}
                     </button>
                     <button
                       onClick={() => {
@@ -362,7 +364,7 @@ export const EnhancedServerCard: React.FC<EnhancedServerCardProps> = ({
                       className="flex w-full items-center gap-2 px-3 py-2 text-sm text-slate-300 hover:bg-slate-700 hover:text-blue-400 transition-colors"
                     >
                       <HardDrive className="h-4 w-4" />
-                      Move Server
+                      {t('serverManager.actions.moveServer')}
                     </button>
                     <div className="my-1 border-t border-slate-700" />
                     <button
@@ -373,7 +375,7 @@ export const EnhancedServerCard: React.FC<EnhancedServerCardProps> = ({
                       className="flex w-full items-center gap-2 px-3 py-2 text-sm text-red-400 hover:bg-red-500/10 transition-colors"
                     >
                       <Trash2 className="h-4 w-4" />
-                      Delete Server
+                      {t('serverManager.actions.deleteServer')}
                     </button>
                   </motion.div>
                 )}
@@ -397,7 +399,7 @@ export const EnhancedServerCard: React.FC<EnhancedServerCardProps> = ({
                 </span>
                 {isArchived && (
                   <span className="px-2 py-1 rounded text-xs font-medium border border-amber-500/30 bg-amber-500/10 text-amber-400">
-                    ARCHIVED
+                    {t('dashboard.card.archivedBadge')}
                   </span>
                 )}
               </div>
@@ -405,11 +407,11 @@ export const EnhancedServerCard: React.FC<EnhancedServerCardProps> = ({
               {/* Server Info Grid */}
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div className="rounded bg-slate-700/50 p-2">
-                  <p className="text-slate-400">Map</p>
+                  <p className="text-slate-400">{t('serverManager.labels.map')}</p>
                   <p className="font-medium text-white truncate">{server.config.mapName}</p>
                 </div>
                 <div className="rounded bg-slate-700/50 p-2">
-                  <p className="text-slate-400">Players</p>
+                  <p className="text-slate-400">{t('common.players')}</p>
                   <p className="font-medium text-white">
                     0/{server.config.maxPlayers}
                   </p>
@@ -417,7 +419,7 @@ export const EnhancedServerCard: React.FC<EnhancedServerCardProps> = ({
                 {serverVersion && (
                   <div className="col-span-2 rounded bg-slate-700/50 p-2 flex items-center justify-between border border-white/5">
                     <span className="text-slate-400 flex items-center gap-1.5">
-                      <GitBranch className="w-3.5 h-3.5 text-sky-400" /> Version
+                      <GitBranch className="w-3.5 h-3.5 text-sky-400" /> {t('common.version')}
                     </span>
                     <span className="font-mono text-xs font-bold text-sky-300 truncate">{serverVersion}</span>
                   </div>
@@ -453,7 +455,7 @@ export const EnhancedServerCard: React.FC<EnhancedServerCardProps> = ({
                     {showNotes && !notes ? (
                       <textarea
                         className="w-full h-20 rounded bg-slate-700 text-white text-xs p-2 outline-none ring-1 ring-purple-500/30"
-                        placeholder="Add notes about this server..."
+                        placeholder={t('dashboard.card.notesPlaceholder')}
                         defaultValue={notes || ''}
                         onBlur={(e) => {
                           if (e.currentTarget.value !== notes) {
@@ -494,7 +496,7 @@ export const EnhancedServerCard: React.FC<EnhancedServerCardProps> = ({
                     className="flex-1 flex items-center justify-center gap-1 rounded bg-green-600/20 py-1.5 text-xs font-medium text-green-400 border border-green-500/30 hover:bg-green-600/30 transition-colors"
                   >
                     <Zap className="h-3 w-3" />
-                    Start
+                    {t('common.start')}
                   </motion.button>
                 )}
                 {(server.status === 'running' || server.status === 'online') && (
@@ -506,7 +508,7 @@ export const EnhancedServerCard: React.FC<EnhancedServerCardProps> = ({
                       className="flex-1 flex items-center justify-center gap-1 rounded bg-yellow-600/20 py-1.5 text-xs font-medium text-yellow-400 border border-yellow-500/30 hover:bg-yellow-600/30 transition-colors"
                     >
                       <RotateCw className="h-3 w-3" />
-                      Restart
+                      {t('common.restart')}
                     </motion.button>
                     <motion.button
                       whileHover={{ scale: 1.02 }}
@@ -515,7 +517,7 @@ export const EnhancedServerCard: React.FC<EnhancedServerCardProps> = ({
                       className="flex-1 flex items-center justify-center gap-1 rounded bg-red-600/20 py-1.5 text-xs font-medium text-red-400 border border-red-500/30 hover:bg-red-600/30 transition-colors"
                     >
                       <Square className="h-3 w-3" />
-                      Stop
+                      {t('common.stop')}
                     </motion.button>
                   </>
                 )}

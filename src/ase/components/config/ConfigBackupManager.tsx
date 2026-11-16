@@ -7,12 +7,14 @@ import {
 } from '../../utils/aseCommands';
 import { Archive, Plus, RotateCcw, Loader2, Calendar, HardDrive, ShieldCheck } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import { useTranslation } from 'react-i18next';
 
 interface ConfigBackupManagerProps {
   serverId: number | null;
 }
 
 export default function ConfigBackupManager({ serverId }: ConfigBackupManagerProps) {
+  const { t } = useTranslation();
   const [backups, setBackups] = useState<AseConfigBackupInfo[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
@@ -26,11 +28,11 @@ export default function ConfigBackupManager({ serverId }: ConfigBackupManagerPro
       setBackups(data);
     } catch (e) {
       console.error(e);
-      toast.error('Failed to load configuration backups');
+      toast.error(t('ase.configBackup.loadFailed'));
     } finally {
       setIsLoading(false);
     }
-  }, [serverId]);
+  }, [serverId, t]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -42,10 +44,10 @@ export default function ConfigBackupManager({ serverId }: ConfigBackupManagerPro
     setIsCreating(true);
     try {
       const filename = await createAseConfigBackup(serverId);
-      toast.success(`Backup ${filename} created successfully`);
+      toast.success(t('ase.configBackup.created', { filename }));
       fetchBackups();
     } catch (e) {
-      toast.error(`Failed to create backup: ${e}`);
+      toast.error(t('backups.createFailed', { error: String(e) }));
     } finally {
       setIsCreating(false);
     }
@@ -53,17 +55,17 @@ export default function ConfigBackupManager({ serverId }: ConfigBackupManagerPro
 
   const handleRestoreBackup = async (filename: string) => {
     if (!serverId) return;
-    if (!confirm(`Are you absolutely sure you want to restore the backup "${filename}"? This will overwrite all your current configurations.`)) {
+    if (!confirm(t('ase.configBackup.confirmRestore', { filename }))) {
       return;
     }
 
     setRestoringFilename(filename);
     try {
       await restoreAseConfigBackup(serverId, filename);
-      toast.success('Configuration restored successfully');
+      toast.success(t('ase.configBackup.restored'));
       // Proactively trigger app state update or notification
     } catch (e) {
-      toast.error(`Failed to restore backup: ${e}`);
+      toast.error(t('backups.restoreFailed', { error: String(e) }));
     } finally {
       setRestoringFilename(null);
     }
@@ -78,7 +80,7 @@ export default function ConfigBackupManager({ serverId }: ConfigBackupManagerPro
   };
 
   const formatDate = (isoString: string): string => {
-    if (!isoString) return 'Unknown Date';
+    if (!isoString) return t('ase.configBackup.unknownDate');
     try {
       const d = new Date(isoString);
       return d.toLocaleString(undefined, {
@@ -94,7 +96,7 @@ export default function ConfigBackupManager({ serverId }: ConfigBackupManagerPro
     return (
       <div className="flex flex-col items-center justify-center h-full text-slate-400">
         <Archive className="w-12 h-12 mb-3 stroke-1" />
-        <p className="text-sm">Please select a server to manage config backups</p>
+        <p className="text-sm">{t('ase.configBackup.selectServer')}</p>
       </div>
     );
   }
@@ -104,8 +106,8 @@ export default function ConfigBackupManager({ serverId }: ConfigBackupManagerPro
       {/* Header and Create Action */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/5">
         <div>
-          <h3 className="text-sm font-bold text-amber-500 uppercase tracking-wider">Config Backup History</h3>
-          <p className="text-xs text-slate-500 mt-0.5">Restore previously saved configuration bundles</p>
+          <h3 className="text-sm font-bold text-amber-500 uppercase tracking-wider">{t('ase.configBackup.title')}</h3>
+          <p className="text-xs text-slate-500 mt-0.5">{t('ase.configBackup.subtitle')}</p>
         </div>
 
         <button
@@ -118,7 +120,7 @@ export default function ConfigBackupManager({ serverId }: ConfigBackupManagerPro
           ) : (
             <Plus className="w-3.5 h-3.5" />
           )}
-          Create Backup
+          {t('ase.backups.create')}
         </button>
       </div>
 
@@ -127,13 +129,13 @@ export default function ConfigBackupManager({ serverId }: ConfigBackupManagerPro
         {isLoading ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-400 bg-slate-950/20 rounded-xl">
             <Loader2 className="w-8 h-8 animate-spin text-amber-500 mb-3" />
-            <span className="text-sm font-medium">Fetching backups...</span>
+            <span className="text-sm font-medium">{t('ase.configBackup.fetching')}</span>
           </div>
         ) : backups.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-slate-500 border-2 border-dashed border-white/5 rounded-2xl">
             <Archive className="w-10 h-10 mb-2.5 stroke-[1.25]" />
-            <p className="text-xs font-medium">No configuration backups found</p>
-            <p className="text-[10px] text-slate-600 mt-1 max-w-[240px] text-center">Create a backup to protect your custom difficulty offsets, dino multipliers, and server rules.</p>
+            <p className="text-xs font-medium">{t('ase.configBackup.empty')}</p>
+            <p className="text-[10px] text-slate-600 mt-1 max-w-[240px] text-center">{t('ase.configBackup.emptyDesc')}</p>
           </div>
         ) : (
           <div className="space-y-2">
@@ -148,7 +150,7 @@ export default function ConfigBackupManager({ serverId }: ConfigBackupManagerPro
                       {backup.filename}
                     </span>
                     <span className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-slate-400 font-medium border border-white/5">
-                      ZIP Archive
+                      {t('ase.configBackup.zipArchive')}
                     </span>
                   </div>
 
@@ -175,7 +177,7 @@ export default function ConfigBackupManager({ serverId }: ConfigBackupManagerPro
                     ) : (
                       <RotateCcw className="w-3.5 h-3.5" />
                     )}
-                    Restore
+                    {t('ase.backups.restore')}
                   </button>
                 </div>
               </div>
@@ -188,8 +190,8 @@ export default function ConfigBackupManager({ serverId }: ConfigBackupManagerPro
       <div className="bg-slate-950/20 border border-amber-500/10 rounded-xl p-3 flex items-start gap-2.5">
         <ShieldCheck className="w-4 h-4 text-amber-500/80 mt-0.5 shrink-0" />
         <div className="space-y-0.5">
-          <p className="text-[11px] font-semibold text-amber-500/95">Safe Operations Only</p>
-          <p className="text-[10px] text-slate-500 leading-normal">Restoring a backup only edits configuration files. Player character databases and save-game structures will not be modified.</p>
+          <p className="text-[11px] font-semibold text-amber-500/95">{t('ase.configBackup.safeTitle')}</p>
+          <p className="text-[10px] text-slate-500 leading-normal">{t('ase.configBackup.safeDesc')}</p>
         </div>
       </div>
     </div>

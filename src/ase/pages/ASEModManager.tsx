@@ -68,6 +68,7 @@ const resolveModDetails = (mod: any) => {
 };
 
 const ModImage = ({ mod, className }: { mod: any; className?: string }) => {
+  const { t } = useTranslation();
   const resolved = resolveModDetails(mod);
   const [src, setSrc] = useState(resolved.previewUrl || '');
   const [fallbackAttempted, setFallbackAttempted] = useState(false);
@@ -99,7 +100,7 @@ const ModImage = ({ mod, className }: { mod: any; className?: string }) => {
   return (
     <img 
       src={src} 
-      alt="Mod Thumbnail" 
+      alt={t('ase.modManager.modThumbnailAlt')} 
       className={className} 
       onError={handleError} 
     />
@@ -1081,7 +1082,7 @@ export default function ASEModManager() {
                               {getModImageSrc(mod) ? (
                                 <img 
                                   src={getModImageSrc(mod)} 
-                                  alt="Mod Preview" 
+                                  alt={t('ase.modManager.modPreviewAlt')} 
                                   loading="lazy" 
                                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-90" 
                                 />
@@ -1193,7 +1194,7 @@ export default function ASEModManager() {
                           {getModImageSrc(mod) ? (
                             <img 
                               src={getModImageSrc(mod)} 
-                              alt="Mod Preview" 
+                              alt={t('ase.modManager.modPreviewAlt')} 
                               loading="lazy" 
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-90" 
                             />
@@ -2139,7 +2140,7 @@ export default function ASEModManager() {
                 {getModImageSrc(selectedModDetail) ? (
                   <img 
                     src={getModImageSrc(selectedModDetail)} 
-                    alt="Mod Detail Header" 
+                    alt={t('ase.modManager.modDetailHeaderAlt')} 
                     className="w-full h-full object-cover opacity-80" 
                   />
                 ) : (

@@ -7,6 +7,7 @@ import { getVersion } from '@tauri-apps/api/app';
 import { invoke } from '@tauri-apps/api/core';
 import { Download, X, RefreshCw, AlertCircle, Clock, Rocket, ExternalLink, Archive } from 'lucide-react';
 import { cn } from '../utils/helpers';
+import i18n from '../i18n';
 import toast from 'react-hot-toast';
 import { useServerStore } from '../stores/serverStore';
 import { useAseServerStore } from '../ase/stores/aseServerStore';
@@ -157,7 +158,7 @@ export async function manualCheckForUpdates(): Promise<UpdateCheckResult> {
                 available: true,
                 update: {
                     version: update.version,
-                    body: update.body || 'New version available!',
+                    body: update.body || i18n.t('updateChecker.newVersionAvailable'),
                 },
                 error: null,
             };
@@ -186,9 +187,9 @@ export async function manualCheckForUpdates(): Promise<UpdateCheckResult> {
         }
 
         const friendlyError = isSignatureError(errorMsg)
-            ? 'Update signature mismatch. Please download the latest version manually from GitHub.'
+            ? i18n.t('updateChecker.signatureMismatch')
             : isReleaseJsonError
-                ? 'Update server is unreachable (local development / offline)'
+                ? i18n.t('updateChecker.serverUnreachable')
                 : errorMsg;
 
         lastCheckResult = {
@@ -266,8 +267,8 @@ export default function UpdateChecker() {
             const payload = {
                 embeds: [
                     {
-                        title: "⚙️ System Update Initiated",
-                        description: `The Server Manager is downloading and installing update **v${newVersion}**.\nActive game servers will remain online, but manager controls will temporarily restart.`,
+                        title: t('updateChecker.discordUpdateTitle'),
+                        description: t('updateChecker.discordUpdateDesc', { version: newVersion }),
                         color: 5814783, // Cyan/Blue
                         footer: { text: "ASA Server Manager 2.0" },
                         timestamp: new Date().toISOString()
@@ -438,7 +439,7 @@ export default function UpdateChecker() {
             const lastRunVersion = localStorage.getItem('last_run_version');
             if (lastRunVersion && lastRunVersion !== v) {
                 // Relaunched after successful update!
-                toast.success(`Successfully updated to version v${v}!`, {
+                toast.success(t('updateChecker.updatedToast', { version: v }), {
                     duration: 6000,
                     icon: '🚀'
                 });
@@ -448,7 +449,7 @@ export default function UpdateChecker() {
             // Auto-prune skipped versions that are now irrelevant
             pruneSkippedVersions(v);
         }).catch(console.error);
-    }, []);
+    }, [t]);
 
     const checkForUpdates = useCallback(async (isManual = false) => {
         if (!isManual && checkInProgress) return;
@@ -505,8 +506,8 @@ export default function UpdateChecker() {
                 // Show toast for production errors (non-silent feedback)
                 if (!isReleaseJsonError) {
                     const friendly = isSignatureError(errorMsg)
-                        ? 'Update check failed: signature verification error.'
-                        : `Update check failed: ${errorMsg}`;
+                        ? t('updateChecker.checkSignatureFailed')
+                        : t('updateChecker.checkFailed', { error: errorMsg });
                     saveUpdateSettings({ lastError: friendly });
                 }
             }

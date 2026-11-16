@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ChevronDown } from 'lucide-react';
 import { useAseConfigStore } from '../../stores/aseConfigStore';
 
@@ -25,6 +26,7 @@ interface VisualField {
 }
 
 export default function IniVisualEditor({ activeTab, searchQuery }: { activeTab: string, searchQuery: string }) {
+  const { t } = useTranslation();
   const { currentData, updateEntry } = useAseConfigStore();
 
   const getVal = (section: string, key: string, def: string | number | boolean): string => {
@@ -409,7 +411,7 @@ export default function IniVisualEditor({ activeTab, searchQuery }: { activeTab:
     };
 
     const renderMotdPreview = (text: string) => {
-      if (!text) return <span className="text-slate-500 italic text-xs">No message entered yet.</span>;
+      if (!text) return <span className="text-slate-500 italic text-xs">{t('configEditor.motd.noMessage')}</span>;
 
       const lines = text.split('\\n');
 
@@ -464,7 +466,7 @@ export default function IniVisualEditor({ activeTab, searchQuery }: { activeTab:
         <div className="w-full flex flex-col gap-2">
           {/* Toolbar */}
           <div className="flex flex-wrap items-center gap-2 bg-slate-900/60 p-2 rounded-t-xl border border-white/5 border-b-0">
-            <span className="text-[10px] uppercase font-bold text-slate-500 select-none mr-1">Colors:</span>
+            <span className="text-[10px] uppercase font-bold text-slate-500 select-none mr-1">{t('configEditor.motd.colors')}</span>
             {[
               { name: 'Red', color: '1,0,0,1', bg: 'bg-red-500' },
               { name: 'Green', color: '0,1,0,1', bg: 'bg-emerald-500' },
@@ -479,7 +481,7 @@ export default function IniVisualEditor({ activeTab, searchQuery }: { activeTab:
                 type="button"
                 onClick={() => insertColorTag(c.color)}
                 className={`w-5 h-5 rounded-full border border-white/10 hover:scale-110 active:scale-95 transition-all shadow-sm ${c.bg}`}
-                title={`Format selection to ${c.name}`}
+                title={t('ase.configEditor.formatTo', { color: t(`configEditor.motd.colorNames.${c.name.toLowerCase()}`) })}
               />
             ))}
 
@@ -487,7 +489,7 @@ export default function IniVisualEditor({ activeTab, searchQuery }: { activeTab:
             <label
               className="w-5 h-5 rounded-full border border-white/10 hover:scale-110 active:scale-95 transition-all shadow-sm cursor-pointer flex items-center justify-center relative"
               style={{ background: 'linear-gradient(to right, red, orange, yellow, green, blue, indigo, #ee82ee)' }}
-              title="Choose custom color"
+              title={t('configEditor.motd.customColor')}
             >
               <input
                 type="color"
@@ -507,9 +509,9 @@ export default function IniVisualEditor({ activeTab, searchQuery }: { activeTab:
               type="button"
               onClick={insertNewline}
               className="px-2.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-350 hover:text-white border border-white/5 text-[10px] font-bold transition-colors"
-              title="Insert literal newline \n tag"
+              title={t('configEditor.motd.insertNewlineTitle')}
             >
-              + New Line (\n)
+              {t('configEditor.motd.newLine')}
             </button>
 
             <button
@@ -525,9 +527,9 @@ export default function IniVisualEditor({ activeTab, searchQuery }: { activeTab:
                 setShowGradientBuilder(!showGradientBuilder);
               }}
               className={`px-2.5 py-0.5 rounded text-[10px] font-bold border transition-colors ${showGradientBuilder ? 'bg-amber-500/10 text-amber-400 border-amber-500/30' : 'bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border-white/5'}`}
-              title="Create beautiful multi-color gradient text"
+              title={t('configEditor.motd.gradientBuilderTitle')}
             >
-              🎨 Gradient Builder
+              🎨 {t('configEditor.motd.gradientBuilder')}
             </button>
           </div>
 
@@ -535,19 +537,19 @@ export default function IniVisualEditor({ activeTab, searchQuery }: { activeTab:
           {showGradientBuilder && (
             <div className="flex flex-col gap-3 bg-slate-900/40 p-3 rounded-lg border border-white/5 mb-2 text-left">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-amber-400">Multi-Color Gradient Builder</span>
-                <span className="text-[10px] text-slate-500">Generates ArkML color codes dynamically</span>
+                <span className="text-xs font-bold text-amber-400">{t('configEditor.motd.gradientTitle')}</span>
+                <span className="text-[10px] text-slate-500">{t('configEditor.motd.gradientSubtitle')}</span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {/* Input Text */}
                 <div className="flex flex-col gap-1">
-                  <label className="text-[10px] font-bold text-slate-400 uppercase">Text to Colorize</label>
+                  <label className="text-[10px] font-bold text-slate-400 uppercase">{t('configEditor.motd.textToColorize')}</label>
                   <input
                     type="text"
                     value={gradientText}
                     onChange={e => setGradientText(e.target.value)}
-                    placeholder="Enter text to make gradient..."
+                    placeholder={t('configEditor.motd.gradientPlaceholder')}
                     className="px-3 py-1.5 bg-slate-950/60 border border-white/10 rounded-lg text-xs text-white focus:outline-none focus:border-amber-500/40"
                   />
                 </div>
@@ -556,7 +558,7 @@ export default function IniVisualEditor({ activeTab, searchQuery }: { activeTab:
                 <div className="flex items-end gap-3">
                   {/* Colors */}
                   <div className="flex flex-col gap-1">
-                    <label className="text-[10px] font-bold text-slate-400 uppercase">Colors (Start → End)</label>
+                    <label className="text-[10px] font-bold text-slate-400 uppercase">{t('configEditor.motd.colorsStartEnd')}</label>
                     <div className="flex items-center gap-2">
                       <div className="relative">
                         <label className="w-8 h-8 rounded-lg border border-white/10 hover:border-white/20 transition-all shadow-sm cursor-pointer flex items-center justify-center border-dashed" style={{ backgroundColor: gradColor1 }}>
@@ -574,21 +576,21 @@ export default function IniVisualEditor({ activeTab, searchQuery }: { activeTab:
 
                   {/* Mode Toggle */}
                   <div className="flex flex-col gap-1 flex-1">
-                    <label className="text-[10px] font-bold text-slate-400 uppercase">Spread Mode</label>
+                    <label className="text-[10px] font-bold text-slate-400 uppercase">{t('configEditor.motd.spreadMode')}</label>
                     <div className="flex rounded-lg overflow-hidden border border-white/10 bg-slate-950/60 p-0.5">
                       <button
                         type="button"
                         onClick={() => setGradMode('char')}
                         className={`flex-1 py-1 text-[10px] font-bold rounded transition-all ${gradMode === 'char' ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20' : 'text-slate-400 hover:text-white'}`}
                       >
-                        Smooth (Letter)
+                        {t('configEditor.motd.smooth')}
                       </button>
                       <button
                         type="button"
                         onClick={() => setGradMode('word')}
                         className={`flex-1 py-1 text-[10px] font-bold rounded transition-all ${gradMode === 'word' ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20' : 'text-slate-400 hover:text-white'}`}
                       >
-                        Bold (Word)
+                        {t('configEditor.motd.bold')}
                       </button>
                     </div>
                   </div>
@@ -598,7 +600,7 @@ export default function IniVisualEditor({ activeTab, searchQuery }: { activeTab:
               {/* Dynamic Preview */}
               {gradientText && (
                 <div className="flex flex-col gap-1 bg-slate-950/30 p-2.5 rounded-lg border border-white/5">
-                  <span className="text-[9px] font-bold text-slate-500 uppercase">Live Builder Preview</span>
+                  <span className="text-[9px] font-bold text-slate-500 uppercase">{t('configEditor.motd.livePreview')}</span>
                   <div className="text-sm font-semibold tracking-wide flex flex-wrap select-none">
                     {renderGradPreview()}
                   </div>
@@ -612,7 +614,7 @@ export default function IniVisualEditor({ activeTab, searchQuery }: { activeTab:
                   onClick={() => setShowGradientBuilder(false)}
                   className="px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-350 text-xs font-medium transition-colors border border-white/5"
                 >
-                  Cancel
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="button"
@@ -620,7 +622,7 @@ export default function IniVisualEditor({ activeTab, searchQuery }: { activeTab:
                   onClick={insertGradientTag}
                   className="px-3 py-1 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed border border-amber-500/20"
                 >
-                  Insert Gradient
+                  {t('configEditor.motd.insertGradient')}
                 </button>
               </div>
             </div>
@@ -631,7 +633,7 @@ export default function IniVisualEditor({ activeTab, searchQuery }: { activeTab:
             id={`textarea-${field.key}`}
             value={String(value)}
             onChange={e => setVal(field.section, field.key, e.target.value)}
-            placeholder={field.desc || 'Enter server welcome message...'}
+            placeholder={field.desc || t('ase.configEditor.motdPlaceholder')}
             rows={4}
             className="w-full px-3 py-2 bg-slate-850/50 border border-white/10 rounded-b-xl text-sm text-white focus:outline-none focus:border-amber-500/50 transition-colors resize-y min-h-[90px]"
           />
@@ -639,8 +641,8 @@ export default function IniVisualEditor({ activeTab, searchQuery }: { activeTab:
           {/* Real-time Game Preview */}
           <div className="mt-1 flex flex-col gap-1.5 bg-slate-950/40 border border-white/5 rounded-2xl p-4">
             <div className="text-[10px] uppercase font-black text-slate-500 tracking-wider flex items-center justify-between">
-              <span>In-Game Broadcast Preview</span>
-              <span className="text-[8px] bg-amber-500/10 border border-amber-500/20 text-amber-400 font-bold px-1.5 py-0.5 rounded">Real-Time</span>
+              <span>{t('configEditor.motd.broadcastPreview')}</span>
+              <span className="text-[8px] bg-amber-500/10 border border-amber-500/20 text-amber-400 font-bold px-1.5 py-0.5 rounded">{t('configEditor.motd.realTime')}</span>
             </div>
             <div className="text-sm font-semibold tracking-wide leading-relaxed p-2.5 rounded-xl bg-black/30 border border-slate-900/60 font-sans break-words select-none max-h-[150px] overflow-y-auto custom-scrollbar text-left">
               {renderMotdPreview(String(value))}
@@ -677,9 +679,9 @@ export default function IniVisualEditor({ activeTab, searchQuery }: { activeTab:
   if (activeTab === 'search') {
     return (
       <div className="space-y-1">
-        <h3 className="text-sm font-bold text-amber-500 uppercase tracking-wider mb-4 border-b border-white/5 pb-2">Search Results</h3>
+        <h3 className="text-sm font-bold text-amber-500 uppercase tracking-wider mb-4 border-b border-white/5 pb-2">{t('ase.iniEditor.searchResults')}</h3>
         {searchResults.length > 0 ? searchResults.map(renderField) : (
-          <p className="text-slate-400 text-sm italic py-4">No settings found matching "{searchQuery}"</p>
+          <p className="text-slate-400 text-sm italic py-4">{t('ase.iniEditor.noSearchResults', { query: searchQuery })}</p>
         )}
       </div>
     );

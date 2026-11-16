@@ -12,6 +12,7 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import { useTranslation } from 'react-i18next';
 import { useServerStore } from '../../stores/serverStore';
 import { useServerOrganizationStore } from '../../stores/serverOrganizationStore';
 import EnhancedServerCard from './EnhancedServerCard';
@@ -40,6 +41,7 @@ export const EnhancedDashboard: React.FC<EnhancedDashboardProps> = ({
   onRestoreServer,
   onMoveServer,
 }) => {
+  const { t } = useTranslation();
   const { servers, serverVersions } = useServerStore();
   const {
     folders,
@@ -136,18 +138,18 @@ export const EnhancedDashboard: React.FC<EnhancedDashboardProps> = ({
     (serverId: number) => {
       archiveServer(serverId, 'Manual archive');
       onArchiveServer?.(serverId);
-      toast.success('Server archived');
+      toast.success(t('dashboard.toasts.archived'));
     },
-    [archiveServer, onArchiveServer]
+    [archiveServer, onArchiveServer, t]
   );
 
   const handleRestoreServer = useCallback(
     (serverId: number) => {
       restoreServer(serverId);
       onRestoreServer?.(serverId);
-      toast.success('Server restored');
+      toast.success(t('dashboard.toasts.restored'));
     },
-    [restoreServer, onRestoreServer]
+    [restoreServer, onRestoreServer, t]
   );
 
   const getStatusOptions = () => {
@@ -163,9 +165,9 @@ export const EnhancedDashboard: React.FC<EnhancedDashboardProps> = ({
           {/* Title and Controls */}
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-3xl font-bold text-white">Server Manager</h1>
+              <h1 className="text-3xl font-bold text-white">{t('dashboard.serverManager')}</h1>
               <p className="text-sm text-slate-400 mt-1">
-                {stats.total} servers • {stats.online} online • {stats.archived} archived
+                {t('dashboard.statsSummary', { total: stats.total, online: stats.online, archived: stats.archived })}
               </p>
             </div>
 
@@ -232,7 +234,7 @@ export const EnhancedDashboard: React.FC<EnhancedDashboardProps> = ({
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
               <input
                 type="text"
-                placeholder="Search servers..."
+                placeholder={t('dashboard.searchServersPlaceholder')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full pl-10 pr-4 py-2 rounded-lg bg-slate-800/50 border border-slate-700/50 text-white placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-purple-500/50 transition-all"
@@ -245,7 +247,7 @@ export const EnhancedDashboard: React.FC<EnhancedDashboardProps> = ({
                 whileTap={{ scale: 0.95 }}
                 className="flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-800/50 border border-slate-700/50 text-slate-300 hover:bg-slate-700/50 transition-colors"
               >
-                <span className="text-sm">Sort by: {currentSort.sortBy}</span>
+                <span className="text-sm">{t('dashboard.sortBy', { sortBy: currentSort.sortBy })}</span>
                 <ChevronDown className="h-4 w-4" />
               </motion.button>
             </div>
@@ -261,7 +263,7 @@ export const EnhancedDashboard: React.FC<EnhancedDashboardProps> = ({
                 className="space-y-3"
               >
                 <div className="space-y-2">
-                  <label className="text-xs font-medium text-slate-400">Status Filter</label>
+                  <label className="text-xs font-medium text-slate-400">{t('dashboard.statusFilter')}</label>
                   <div className="flex flex-wrap gap-2">
                     {getStatusOptions().map((status) => (
                       <motion.button
@@ -301,7 +303,7 @@ export const EnhancedDashboard: React.FC<EnhancedDashboardProps> = ({
           animate={{ x: 0, opacity: 1 }}
           className="w-64 border-r border-slate-700/50 bg-slate-900/50 overflow-y-auto p-4 space-y-2"
         >
-          <h2 className="text-sm font-semibold text-slate-300 px-3 py-2">Folders</h2>
+          <h2 className="text-sm font-semibold text-slate-300 px-3 py-2">{t('dashboard.folders')}</h2>
           {folders.length > 0 ? (
             folders.map((folder) => (
               <ServerFolder
@@ -313,7 +315,7 @@ export const EnhancedDashboard: React.FC<EnhancedDashboardProps> = ({
               />
             ))
           ) : (
-            <p className="text-xs text-slate-500 px-3">No folders yet</p>
+            <p className="text-xs text-slate-500 px-3">{t('dashboard.noFoldersYet')}</p>
           )}
         </motion.div>
 
@@ -330,7 +332,7 @@ export const EnhancedDashboard: React.FC<EnhancedDashboardProps> = ({
               >
                 <div className="flex items-center gap-2 mb-4">
                   <Zap className="h-5 w-5 text-yellow-400" />
-                  <h3 className="text-lg font-semibold text-white">Pinned Servers</h3>
+                  <h3 className="text-lg font-semibold text-white">{t('dashboard.pinnedServers')}</h3>
                   <span className="text-sm text-slate-400">({pinnedServers.length})</span>
                 </div>
 
@@ -376,7 +378,7 @@ export const EnhancedDashboard: React.FC<EnhancedDashboardProps> = ({
             <div className="flex items-center gap-2 mb-4">
               <LayoutGrid className="h-5 w-5 text-blue-400" />
               <h3 className="text-lg font-semibold text-white">
-                {showArchived ? 'Archived Servers' : 'Active Servers'}
+                {showArchived ? t('dashboard.archivedServers') : t('dashboard.activeServers')}
               </h3>
               <span className="text-sm text-slate-400">({regularServers.length})</span>
             </div>
@@ -426,14 +428,14 @@ export const EnhancedDashboard: React.FC<EnhancedDashboardProps> = ({
               >
                 <div className="text-center">
                   <p className="text-slate-400 mb-2">
-                    {showArchived ? 'No archived servers' : 'No servers found'}
+                    {showArchived ? t('dashboard.noArchivedServers') : t('serverManager.noServers')}
                   </p>
                   {searchQuery && (
                     <button
                       onClick={() => setSearchQuery('')}
                       className="text-purple-400 hover:text-purple-300 transition-colors text-sm"
                     >
-                      Clear search
+                      {t('dashboard.clearSearch')}
                     </button>
                   )}
                 </div>

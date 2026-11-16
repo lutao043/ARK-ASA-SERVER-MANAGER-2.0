@@ -2908,7 +2908,7 @@ export default function ASEConfigEditor() {
                                         <div className="flex flex-col gap-1.5 lg:col-span-2">
                                           <label className="text-xs font-bold text-slate-300">{t('settings.portValidator.localIp', 'Local IP')}</label>
                                           <div className="flex items-center gap-2">
-                                            <input type="text" value={adminState.localIp} onChange={e => { setAdminState({ ...adminState, localIp: e.target.value }); setIsDirty(true); }} className="w-full px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm focus:border-amber-500/50 focus:outline-none transition-colors" placeholder="e.g. 192.168.1.100" />
+                                            <input type="text" value={adminState.localIp} onChange={e => { setAdminState({ ...adminState, localIp: e.target.value }); setIsDirty(true); }} className="w-full px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm focus:border-amber-500/50 focus:outline-none transition-colors" placeholder={t('ase.configEditor.localIpPlaceholder')} />
                                             <button title={t('ase.configEditor.detectIp', 'Detect Local IP')} onClick={fetchLocalIp} className="p-2.5 bg-slate-950 hover:bg-amber-500/20 text-slate-400 hover:text-amber-500 rounded-xl border border-slate-800 transition-colors flex-shrink-0">
                                               <RefreshCw className="w-4 h-4" />
                                             </button>

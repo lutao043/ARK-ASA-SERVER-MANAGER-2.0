@@ -100,7 +100,7 @@ export default function ChatTranslator() {
       toast.success(t('translator.installSuccess', 'Chat Translator plugin installed successfully!'));
       loadServerData();
     } catch (err) {
-      toast.error(`${t('translator.installError', 'Failed to install plugin')}: ${err}`);
+      toast.error(`${t('translator.installError')}: ${err}`);
     }
   };
 
@@ -112,7 +112,7 @@ export default function ChatTranslator() {
       toast.success(t('translator.uninstallSuccess', 'Chat Translator plugin uninstalled.'));
       loadServerData();
     } catch (err) {
-      toast.error(`${t('translator.uninstallError', 'Failed to uninstall plugin')}: ${err}`);
+      toast.error(`${t('translator.uninstallError')}: ${err}`);
     }
   };
 
@@ -124,7 +124,7 @@ export default function ChatTranslator() {
       await saveConfig(config);
       toast.success(t('translator.configSaved', 'Translation settings updated successfully!'));
     } catch (err) {
-      toast.error(`${t('translator.configSaveError', 'Failed to save config')}: ${err}`);
+      toast.error(`${t('translator.configSaveError')}: ${err}`);
     }
   };
 
@@ -175,7 +175,7 @@ export default function ChatTranslator() {
       setIsPrefModalOpen(false);
       fetchPlayerPrefs(selectedServerId, selectedServer.serverType);
     } catch (err) {
-      toast.error(`${t('translator.prefSaveError', 'Failed to save player preference')}: ${err}`);
+      toast.error(`${t('translator.prefSaveError')}: ${err}`);
     }
   };
 
@@ -187,7 +187,7 @@ export default function ChatTranslator() {
       toast.success(t('translator.prefDeleted', 'Preference removed.'));
       fetchPlayerPrefs(selectedServerId, selectedServer.serverType);
     } catch (err) {
-      toast.error(`${t('translator.prefDeleteError', 'Failed to remove preference')}: ${err}`);
+      toast.error(`${t('translator.prefDeleteError')}: ${err}`);
     }
   };
 
@@ -198,7 +198,7 @@ export default function ChatTranslator() {
       await resetStats(selectedServerId, selectedServer.serverType);
       toast.success(t('translator.statsReset', 'Statistics reset successfully.'));
     } catch (err) {
-      toast.error(`${t('translator.statsResetError', 'Failed to reset statistics')}: ${err}`);
+      toast.error(`${t('translator.statsResetError')}: ${err}`);
     }
   };
 
@@ -663,7 +663,7 @@ export default function ChatTranslator() {
                   required
                   value={editingPref.steamId}
                   onChange={(e) => setEditingPref({ ...editingPref, steamId: e.target.value })}
-                  placeholder="e.g. 76561198000000000"
+                  placeholder={t('translator.steamIdPlaceholder')}
                   className="w-full bg-slate-800 border border-slate-700 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-sky-500 text-sm"
                 />
               </div>
@@ -675,7 +675,7 @@ export default function ChatTranslator() {
                   required
                   value={editingPref.playerName}
                   onChange={(e) => setEditingPref({ ...editingPref, playerName: e.target.value })}
-                  placeholder="e.g. Survivor"
+                  placeholder={t('translator.playerNamePlaceholder')}
                   className="w-full bg-slate-800 border border-slate-700 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-sky-500 text-sm"
                 />
               </div>

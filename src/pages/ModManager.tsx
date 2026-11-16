@@ -110,7 +110,7 @@ const ModCard = memo(({
                 <div 
                     onClick={(e: React.MouseEvent) => { e.stopPropagation(); onToggleSelect(mod.id); }} 
                     className="absolute top-3 left-3 z-30 p-2 rounded-xl bg-slate-900/80 hover:bg-slate-900 backdrop-blur-md border border-white/10 transition-all cursor-pointer shadow-lg"
-                    title="Select Mod"
+                    title={t('ase.modManager.selectMod')}
                 >
                     {isSelected ? (
                         <CheckSquare className="w-5 h-5 text-sky-400" />
@@ -323,7 +323,7 @@ const GalleryLightboxModal = memo(({
                     <button
                         onClick={handlePrev}
                         className="absolute left-2 sm:left-6 z-50 p-4 bg-slate-900/80 hover:bg-sky-600 border border-white/20 text-white rounded-2xl transition-all shadow-2xl backdrop-blur-md hover:scale-110 active:scale-95 group"
-                        title="Previous Image (Left Arrow Key)"
+                        title={t('modManager.previousImage')}
                     >
                         <ChevronLeft className="w-6 h-6 group-hover:-translate-x-0.5 transition-transform" />
                     </button>
@@ -343,7 +343,7 @@ const GalleryLightboxModal = memo(({
                     <button
                         onClick={handleNext}
                         className="absolute right-2 sm:right-6 z-50 p-4 bg-slate-900/80 hover:bg-sky-600 border border-white/20 text-white rounded-2xl transition-all shadow-2xl backdrop-blur-md hover:scale-110 active:scale-95 group"
-                        title="Next Image (Right Arrow Key)"
+                        title={t('modManager.nextImage')}
                     >
                         <ChevronRight className="w-6 h-6 group-hover:translate-x-0.5 transition-transform" />
                     </button>
@@ -771,7 +771,7 @@ export default function ModManager() {
             const modIds = installedMods.map(m => m.id);
             await updateModOrder(selectedServerId, modIds);
             await applyModsToServer(selectedServerId);
-            toast.success(t('modManager.syncedActiveMods', { count: activeMods.length, defaultValue: `Successfully synced and saved ${activeMods.length} active mod(s) to server configuration!` }));
+            toast.success(t('modManager.syncedActiveMods', { count: activeMods.length }));
         } catch (err) {
             console.error('Failed to sync mods to server:', err);
             toast.error(t('modManager.syncFailed', { error: String(err), defaultValue: `Sync failed: ${err}` }));
@@ -814,7 +814,7 @@ export default function ModManager() {
                 setShowKeyModal(true);
                 toast.error(t('modManager.apiKeyRequiredForUpdates', 'CurseForge API key required to check updates.'));
             } else {
-                toast.error(`${t('modManager.checkUpdatesFailed', 'Failed to check updates')}: ${errMsg}`);
+                toast.error(`${t('modManager.checkUpdatesFailed')}: ${errMsg}`);
             }
         } finally {
             setIsCheckingUpdates(false);
@@ -1177,7 +1177,7 @@ export default function ModManager() {
             if (result.length === 0) {
                 toast.success(t('modManager.noConflicts', 'No conflicts detected!'));
             } else {
-                toast.error(t('modManager.conflictsFound', { count: result.length, defaultValue: `${result.length} conflict(s) found!` }));
+                toast.error(t('modManager.conflictsFound', { count: result.length }));
             }
         } catch (error) {
             toast.error(t('modManager.conflictScanFailed', { error: String(error), defaultValue: `Conflict scan failed: ${error}` }));
@@ -1264,11 +1264,11 @@ export default function ModManager() {
         setBatchProgress({ current: 0, total: 0, currentModName: '' });
 
         if (successCount === 0 && failCount > 0) {
-            toast.error(t('modManager.bulkInstallAllFailed', { count: failCount, defaultValue: `Failed to install ${failCount} mod(s). Please verify the Mod ID.` }));
+            toast.error(t('modManager.bulkInstallAllFailed', { count: failCount }));
         } else if (failCount > 0) {
             toast.error(t('modManager.bulkInstallPartial', { success: successCount, failed: failCount, defaultValue: `Installed ${successCount} mod(s), ${failCount} failed.` }));
         } else {
-            toast.success(t('modManager.bulkInstallSuccess', { count: successCount, defaultValue: `Successfully installed ${successCount} mod(s)!` }));
+            toast.success(t('modManager.bulkInstallSuccess', { count: successCount }));
         }
 
         // Refresh installed mods if on that tab
@@ -1515,7 +1515,7 @@ export default function ModManager() {
                     <div className="flex items-center justify-between mb-4">
                         <h3 className="text-red-400 font-bold flex items-center gap-2 text-lg">
                             <Shield className="w-5 h-5" />
-                            {t('modManager.conflictsDetected', { count: conflicts.length, defaultValue: `${conflicts.length} Mod Conflict(s) Detected` })}
+                            {t('modManager.conflictsDetected', { count: conflicts.length })}
                         </h3>
                         <button onClick={() => setShowConflicts(false)} className="p-1 hover:bg-red-500/20 rounded-lg transition-colors">
                             <X className="w-5 h-5 text-red-400" />
@@ -2710,7 +2710,7 @@ export default function ModManager() {
                                                                                 onClick={() => handleMoveMod(originalIndex, 'up')}
                                                                                 disabled={originalIndex === 0 || searchQuery.length > 0 || installedFilter !== 'all'}
                                                                                 className="p-1 hover:bg-slate-800 rounded-lg text-slate-400 hover:text-sky-300 disabled:opacity-20 transition-colors"
-                                                                                title="Move Up"
+                                                                                title={t('ase.modManager.moveUp')}
                                                                             >
                                                                                 <ChevronUp className="w-3.5 h-3.5" />
                                                                             </button>
@@ -2719,7 +2719,7 @@ export default function ModManager() {
                                                                                 onClick={() => handleMoveMod(originalIndex, 'down')}
                                                                                 disabled={originalIndex === installedMods.length - 1 || searchQuery.length > 0 || installedFilter !== 'all'}
                                                                                 className="p-1 hover:bg-slate-800 rounded-lg text-slate-400 hover:text-sky-300 disabled:opacity-20 transition-colors"
-                                                                                title="Move Down"
+                                                                                title={t('ase.modManager.moveDown')}
                                                                             >
                                                                                 <ChevronDown className="w-3.5 h-3.5" />
                                                                             </button>

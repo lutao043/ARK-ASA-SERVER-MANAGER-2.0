@@ -924,7 +924,7 @@ export default function ASEPlayerManager() {
                     disabled={dialogMode === 'edit'}
                     value={dialogPlayer.steamId || ''}
                     onChange={(e) => setDialogPlayer(prev => ({ ...prev, steamId: e.target.value }))}
-                    placeholder="e.g. 76561198000000000"
+                    placeholder={t('ase.playerManager.steamIdPlaceholder')}
                     className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl focus:outline-none focus:border-amber-500/50 text-white disabled:opacity-50 disabled:cursor-not-allowed"
                   />
                 </div>
@@ -935,7 +935,7 @@ export default function ASEPlayerManager() {
                     type="text"
                     value={dialogPlayer.epicId || ''}
                     onChange={(e) => setDialogPlayer(prev => ({ ...prev, epicId: e.target.value }))}
-                    placeholder="e.g. 0002f23..."
+                    placeholder={t('ase.playerManager.epicIdPlaceholder')}
                     className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl focus:outline-none focus:border-amber-500/50 text-white"
                   />
                 </div>

@@ -34,6 +34,31 @@ export const supportedLanguages = [
 
 export type LanguageCode = typeof supportedLanguages[number]['code'];
 
+const languageCodes = supportedLanguages.map((l) => l.code) as string[];
+
+/**
+ * Map an arbitrary browser/OS locale (e.g. "zh-Hans-CN", "zh_TW", "pt-PT", "en-GB")
+ * onto one of the bundled language codes. Falls back to `undefined` when unknown.
+ */
+export function normalizeLanguage(lng?: string | null): LanguageCode | undefined {
+    if (!lng) return undefined;
+    const tag = lng.replace(/_/g, '-').trim();
+    if (!tag) return undefined;
+
+    if (/^zh\b/i.test(tag)) {
+        // Traditional Chinese regions (and explicit Hant scripts) use the TW bundle
+        return /(?:hant|-tw\b|-hk\b|-mo\b)/i.test(tag) ? 'zh-TW' : 'zh-CN';
+    }
+
+    const exact = languageCodes.find((code) => code.toLowerCase() === tag.toLowerCase());
+    if (exact) return exact as LanguageCode;
+
+    const base = tag.split('-')[0].toLowerCase();
+    if (base === 'pt') return 'pt-BR';
+    const byBase = languageCodes.find((code) => code.toLowerCase() === base);
+    return byBase as LanguageCode | undefined;
+}
+
 i18n
     .use(LanguageDetector)
     .use(initReactI18next)
@@ -53,7 +78,9 @@ i18n
             'zh-TW': { translation: zhTW },
             ta: { translation: ta },
         },
+        supportedLngs: languageCodes,
         fallbackLng: 'en',
+        load: 'currentOnly',
         interpolation: {
             escapeValue: false, // React already escapes
         },
@@ -61,8 +88,20 @@ i18n
             order: ['localStorage', 'navigator'],
             lookupLocalStorage: 'ark_sm_language',
             caches: ['localStorage'],
+            // "zh", "zh-Hans", "zh-CN", "zh-Hans-CN" all resolve to a bundled Chinese bundle
+            convertDetectedLanguage: (lng: string) => normalizeLanguage(lng) ?? 'en',
         },
         saveMissing: false,
+        returnEmptyString: false,
     });
+
+/** Keep <html lang> in sync so CJK fonts, hyphenation and screen readers behave. */
+const syncDocumentLanguage = (lng: string) => {
+    if (typeof document === 'undefined') return;
+    document.documentElement.lang = normalizeLanguage(lng) ?? lng;
+};
+
+i18n.on('languageChanged', syncDocumentLanguage);
+syncDocumentLanguage(i18n.language);
 
 export default i18n;

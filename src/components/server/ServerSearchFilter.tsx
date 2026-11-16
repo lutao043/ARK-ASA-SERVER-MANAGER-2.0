@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useMemo } from 'react';
+import { useTranslation, Trans } from 'react-i18next';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, X, ChevronDown, Filter as FilterIcon } from 'lucide-react';
 import type { Server } from '../../types';
@@ -14,13 +15,13 @@ interface ServerSearchFilterProps {
 }
 
 const SORT_OPTIONS = [
-  { value: 'name', label: 'Name' },
-  { value: 'status', label: 'Status' },
-  { value: 'activity', label: 'Last Activity' },
-  { value: 'uptime', label: 'Uptime' },
-  { value: 'players', label: 'Player Count' },
-  { value: 'created_at', label: 'Created Date' },
-  { value: 'last_started', label: 'Last Started' },
+  { value: 'name', labelKey: 'common.name' },
+  { value: 'status', labelKey: 'common.statusLabel' },
+  { value: 'activity', labelKey: 'serverSearchFilter.sortLastActivity' },
+  { value: 'uptime', labelKey: 'serverSearchFilter.sortUptime' },
+  { value: 'players', labelKey: 'serverSearchFilter.sortPlayerCount' },
+  { value: 'created_at', labelKey: 'serverSearchFilter.sortCreatedDate' },
+  { value: 'last_started', labelKey: 'serverSearchFilter.sortLastStarted' },
 ];
 
 export const ServerSearchFilter: React.FC<ServerSearchFilterProps> = ({
@@ -30,6 +31,7 @@ export const ServerSearchFilter: React.FC<ServerSearchFilterProps> = ({
   onSortChange,
   showAdvanced = true,
 }) => {
+  const { t } = useTranslation();
   const [searchQuery, setSearchQuery] = useState('');
   const [filter, setFilter] = useState<ServerFilter>({});
   const [sort, setSort] = useState<ServerSortOptions>({
@@ -185,6 +187,8 @@ export const ServerSearchFilter: React.FC<ServerSearchFilterProps> = ({
     return count;
   }, [filter, searchQuery]);
 
+  const sortLabel = t(SORT_OPTIONS.find((o) => o.value === sort.sortBy)?.labelKey ?? 'common.name');
+
   return (
     <div className="space-y-3 rounded-lg bg-slate-800/40 p-4 border border-slate-700/50">
       {/* Search Bar */}
@@ -192,7 +196,7 @@ export const ServerSearchFilter: React.FC<ServerSearchFilterProps> = ({
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
         <input
           type="text"
-          placeholder="Search servers by name, map, or session..."
+          placeholder={t('serverSearchFilter.searchPlaceholder')}
           value={searchQuery}
           onChange={(e) => handleSearchChange(e.target.value)}
           className="w-full pl-10 pr-10 py-2.5 rounded-lg bg-slate-700/50 border border-slate-600 text-white placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500/30 transition-all"
@@ -217,7 +221,7 @@ export const ServerSearchFilter: React.FC<ServerSearchFilterProps> = ({
             onClick={() => setShowSortMenu(!showSortMenu)}
             className="flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-700/50 border border-slate-600 text-sm text-slate-300 hover:bg-slate-700 hover:border-slate-500 transition-all"
           >
-            <span>Sort: {SORT_OPTIONS.find((o) => o.value === sort.sortBy)?.label}</span>
+            <span>{t('serverSearchFilter.sortBy', { sort: sortLabel })}</span>
             <ChevronDown className="h-4 w-4" />
           </motion.button>
 
@@ -240,7 +244,7 @@ export const ServerSearchFilter: React.FC<ServerSearchFilterProps> = ({
                         : 'text-slate-300 hover:bg-slate-700/50'
                     )}
                   >
-                    {option.label}
+                    {t(option.labelKey)}
                   </button>
                 ))}
               </motion.div>
@@ -274,7 +278,7 @@ export const ServerSearchFilter: React.FC<ServerSearchFilterProps> = ({
             )}
           >
             <FilterIcon className="h-4 w-4" />
-            <span>Filters</span>
+            <span>{t('serverSearchFilter.filters')}</span>
             {activeFilterCount > 0 && (
               <span className="ml-1 inline-flex items-center justify-center w-5 h-5 text-xs font-bold bg-current/30 rounded-full">
                 {activeFilterCount}
@@ -292,7 +296,7 @@ export const ServerSearchFilter: React.FC<ServerSearchFilterProps> = ({
             className="flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-700/50 border border-slate-600 text-sm text-slate-300 hover:bg-slate-700 hover:border-slate-500 transition-all"
           >
             <X className="h-4 w-4" />
-            Clear
+            {t('common.clear')}
           </motion.button>
         )}
       </div>
@@ -308,7 +312,7 @@ export const ServerSearchFilter: React.FC<ServerSearchFilterProps> = ({
           >
             {/* Status Filter */}
             <div>
-              <label className="text-xs font-semibold text-slate-400 mb-2 block">Status</label>
+              <label className="text-xs font-semibold text-slate-400 mb-2 block">{t('common.statusLabel')}</label>
               <div className="flex flex-wrap gap-2">
                 {uniqueStatuses.map((status) => (
                   <motion.label
@@ -330,7 +334,7 @@ export const ServerSearchFilter: React.FC<ServerSearchFilterProps> = ({
 
             {/* Map Filter */}
             <div>
-              <label className="text-xs font-semibold text-slate-400 mb-2 block">Map</label>
+              <label className="text-xs font-semibold text-slate-400 mb-2 block">{t('serverSearchFilter.map')}</label>
               <div className="flex flex-wrap gap-2">
                 {uniqueMaps.map((map) => (
                   <motion.label
@@ -356,8 +360,12 @@ export const ServerSearchFilter: React.FC<ServerSearchFilterProps> = ({
       {/* Results Summary */}
       <div className="text-xs text-slate-400 flex items-center justify-between">
         <span>
-          Showing <span className="font-semibold text-slate-300">{filteredServers.length}</span> of{' '}
-          <span className="font-semibold text-slate-300">{servers.length}</span> servers
+          <Trans
+            i18nKey="serverSearchFilter.showing"
+            defaults="Showing <b>{{filtered}}</b> of <b>{{total}}</b> servers"
+            values={{ filtered: filteredServers.length, total: servers.length }}
+            components={{ b: <span className="font-semibold text-slate-300" /> }}
+          />
         </span>
       </div>
     </div>

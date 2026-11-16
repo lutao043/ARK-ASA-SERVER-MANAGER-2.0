@@ -309,7 +309,7 @@ export default function ASEDiscordBridgeSettings({ clusterId, clusterName }: Dis
                         onChange={(e) => setConfig({ ...config, guild_id: e.target.value })}
                         onMouseDown={(e) => e.stopPropagation()}
                         onKeyDown={(e) => e.stopPropagation()}
-                        placeholder="e.g., 123456789012345678"
+                        placeholder={t('discordBridge.guildPlaceholder')}
                         className="w-full px-4 py-2.5 bg-slate-800/50 border border-slate-700 rounded-lg text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent select-text cursor-text"
                     />
                 </div>
@@ -325,7 +325,7 @@ export default function ASEDiscordBridgeSettings({ clusterId, clusterName }: Dis
                         onChange={(e) => setConfig({ ...config, channel_id: e.target.value })}
                         onMouseDown={(e) => e.stopPropagation()}
                         onKeyDown={(e) => e.stopPropagation()}
-                        placeholder="e.g., 987654321098765432"
+                        placeholder={t('discordBridge.channelPlaceholder')}
                         className="w-full px-4 py-2.5 bg-slate-800/50 border border-slate-700 rounded-lg text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent select-text cursor-text"
                     />
                 </div>

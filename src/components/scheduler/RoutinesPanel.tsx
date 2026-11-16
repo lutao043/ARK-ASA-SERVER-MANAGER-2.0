@@ -357,19 +357,20 @@ function ScheduleEditor({ schedule, onChange }: { schedule: RoutineSchedule; onC
 
 /** INI keys known to the config editor, for autocomplete in "Change config value" steps */
 function useConfigKeys() {
+    const { t } = useTranslation();
     return useMemo(() => {
         const keys: { key: string; section: string; file: 'GameUserSettings' | 'Game'; label: string }[] = [];
         for (const cat of getAllCategories()) {
             for (const group of cat.groups) {
                 for (const f of group.fields) {
                     if (['boolean', 'slider', 'number', 'text', 'dropdown'].includes(f.type) && !keys.some(k => k.key === f.key)) {
-                        keys.push({ key: f.key, section: f.section, file: group.source === 'Game' ? 'Game' : 'GameUserSettings', label: f.label });
+                        keys.push({ key: f.key, section: f.section, file: group.source === 'Game' ? 'Game' : 'GameUserSettings', label: t(`configEditor.fields.${f.key}.label`, { defaultValue: f.label }) });
                     }
                 }
             }
         }
         return keys;
-    }, []);
+    }, [t]);
 }
 
 function StepFields({ step, onChange }: { step: RoutineStep; onChange: (s: RoutineStep) => void }) {

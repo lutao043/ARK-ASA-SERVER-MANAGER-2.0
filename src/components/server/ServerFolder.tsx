@@ -10,6 +10,7 @@ import {
   Hash,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import { useTranslation } from 'react-i18next';
 import { useServerOrganizationStore } from '../../stores/serverOrganizationStore';
 import type { ServerFolder } from '../../types/server-organization';
 import { cn } from '../../utils/helpers';
@@ -39,6 +40,7 @@ export const ServerFolderComponent: React.FC<ServerFolderComponentProps> = ({
   isDraggingOver = false,
   onDrop,
 }) => {
+  const { t } = useTranslation();
   const { selectedFolder, setSelectedFolder } = useServerOrganizationStore();
   const [isExpanded, setIsExpanded] = useState(true);
   const [isRenaming, setIsRenaming] = useState(false);
@@ -58,7 +60,7 @@ export const ServerFolderComponent: React.FC<ServerFolderComponentProps> = ({
   const handleRename = () => {
     if (renameValue && renameValue !== folder.name) {
       onRenameFolder?.(folder.id, renameValue);
-      toast.success('Folder renamed');
+      toast.success(t('dashboard.folder.renamed'));
     }
     setIsRenaming(false);
   };
@@ -71,7 +73,7 @@ export const ServerFolderComponent: React.FC<ServerFolderComponentProps> = ({
       const { type, id } = JSON.parse(data);
       if (type === 'server') {
         onAddServerToFolder?.(id, folder.id);
-        toast.success('Server moved to folder');
+        toast.success(t('dashboard.folder.movedToFolder'));
       }
     } catch (error) {
       console.error('Failed to handle drop:', error);
@@ -168,7 +170,7 @@ export const ServerFolderComponent: React.FC<ServerFolderComponentProps> = ({
               onCreateSubfolder?.(folder.id);
             }}
             className="p-1 rounded hover:bg-slate-600/50 text-slate-400 hover:text-slate-300 transition-colors"
-            title="Create subfolder"
+            title={t('dashboard.folder.createSubfolder')}
           >
             <FolderPlus className="h-4 w-4" />
           </motion.button>
@@ -204,7 +206,7 @@ export const ServerFolderComponent: React.FC<ServerFolderComponentProps> = ({
                     className="flex w-full items-center gap-2 px-3 py-2 text-sm text-slate-300 hover:bg-slate-700 hover:text-white transition-colors"
                   >
                     <Edit2 className="h-4 w-4" />
-                    Rename
+                    {t('dashboard.folder.rename')}
                   </button>
                   <button
                     onClick={(e) => {
@@ -215,7 +217,7 @@ export const ServerFolderComponent: React.FC<ServerFolderComponentProps> = ({
                     className="flex w-full items-center gap-2 px-3 py-2 text-sm text-red-400 hover:bg-red-500/10 transition-colors"
                   >
                     <Trash2 className="h-4 w-4" />
-                    Delete
+                    {t('common.delete')}
                   </button>
                 </motion.div>
               )}

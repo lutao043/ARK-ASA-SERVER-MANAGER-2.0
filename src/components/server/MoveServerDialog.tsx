@@ -174,7 +174,7 @@ export default function MoveServerDialog({
                                                 type="text"
                                                 value={customFolderName}
                                                 onChange={(e) => setCustomFolderName(e.target.value.replace(/[\\/:*?"<>|]/g, ''))}
-                                                placeholder="e.g. server1, TheIsland..."
+                                                placeholder={t('serverManager.move.folderNamePlaceholder')}
                                                 className="w-full px-3 py-2 bg-slate-900 border border-sky-500/30 rounded-xl text-white font-mono text-xs focus:outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-400 shadow-inner"
                                             />
                                         </div>

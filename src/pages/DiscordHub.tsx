@@ -981,15 +981,15 @@ export default function DiscordHub() {
                                             <div className="space-y-1">
                                                 <div className="flex items-center gap-1.5 text-[10px] text-cyan-500 dark:text-cyan-300 font-mono">
                                                     <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
-                                                    <span>Message Content</span>
+                                                    <span>{t('discordHub.guide.intentMessageContent')}</span>
                                                 </div>
                                                 <div className="flex items-center gap-1.5 text-[10px] text-cyan-500 dark:text-cyan-300 font-mono">
                                                     <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
-                                                    <span>Server Members</span>
+                                                    <span>{t('discordHub.guide.intentServerMembers')}</span>
                                                 </div>
                                                 <div className="flex items-center gap-1.5 text-[10px] text-cyan-500 dark:text-cyan-300 font-mono">
                                                     <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
-                                                    <span>Presence Intent</span>
+                                                    <span>{t('discordHub.guide.intentPresence')}</span>
                                                 </div>
                                             </div>
                                         </div>

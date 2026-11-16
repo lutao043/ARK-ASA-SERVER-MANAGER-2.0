@@ -1,4 +1,5 @@
 import { X, Folder, Sparkles } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import ServerOrganization from '../../pages/tools/ServerOrganization';
 
 interface Props {
@@ -7,6 +8,7 @@ interface Props {
 }
 
 export default function ServerOrganizationModal({ isOpen, onClose }: Props) {
+  const { t } = useTranslation();
   if (!isOpen) return null;
 
   return (
@@ -19,16 +21,16 @@ export default function ServerOrganizationModal({ isOpen, onClose }: Props) {
               <Folder className="w-5 h-5 text-sky-400" />
             </div>
             <h2 className="text-xl font-bold text-white flex items-center gap-2">
-              <span>Server Organization Workspace</span>
+              <span>{t('dashboard.organizationWorkspace')}</span>
               <span className="text-[10px] px-2 py-0.5 rounded-full bg-sky-500/10 border border-sky-500/20 text-sky-400 font-mono font-medium flex items-center gap-1">
-                <Sparkles className="w-3 h-3" /> DIRECT ACCESS
+                <Sparkles className="w-3 h-3" /> {t('dashboard.directAccess')}
               </span>
             </h2>
           </div>
           <button
             onClick={onClose}
             className="p-2 text-slate-400 hover:text-white hover:bg-white/10 rounded-xl transition-colors cursor-pointer"
-            title="Close Workspace"
+            title={t('dashboard.closeWorkspace')}
           >
             <X className="w-5 h-5" />
           </button>

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Lock, Eye, EyeOff, ExternalLink, CheckCircle, AlertCircle, HelpCircle, ChevronDown, ChevronUp, Loader2 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { cn } from '../../utils/helpers';
 
 interface ApiKeyCardProps {
@@ -36,11 +37,12 @@ export default function ApiKeyCard({
     placeholder,
     isVerified,
     onVerify,
-    verifyButtonText = "Verify Key",
+    verifyButtonText,
     helpContent,
     links,
     statusMessage
 }: ApiKeyCardProps) {
+    const { t } = useTranslation();
     const [showKey, setShowKey] = useState(false);
     const [showHelp, setShowHelp] = useState(false);
     const [isVerifying, setIsVerifying] = useState(false);
@@ -99,7 +101,7 @@ export default function ApiKeyCard({
             <div className="space-y-6 relative z-10">
                 <div className="relative group/input">
                     <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2 ml-1">
-                        API Key Configuration
+                        {t('settings.apiKeyCard.configurationLabel')}
                     </label>
                     <div className="relative">
                         <div className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 transition-colors group-focus-within/input:text-white">
@@ -145,7 +147,7 @@ export default function ApiKeyCard({
                                 ) : (
                                     <CheckCircle className="w-4 h-4 opacity-50" />
                                 )}
-                                <span>{isVerified ? "Verified" : isVerifying ? "Verifying..." : verifyButtonText}</span>
+                                <span>{isVerified ? t('settings.curseforgeKey.verified') : isVerifying ? t('settings.curseforgeApiKey.verifying') : (verifyButtonText || t('settings.curseforgeApiKey.verifyKey'))}</span>
                             </button>
                         )}
 
@@ -189,7 +191,7 @@ export default function ApiKeyCard({
                             className="flex items-center gap-2 text-sm text-slate-500 hover:text-white transition-colors group/help outline-none"
                         >
                             <HelpCircle className="w-4 h-4 group-hover/help:text-sky-400 transition-colors" />
-                            <span>How do I get this key?</span>
+                            <span>{t('settings.apiKeyCard.howToGetKey')}</span>
                             {showHelp ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
                         </button>
 

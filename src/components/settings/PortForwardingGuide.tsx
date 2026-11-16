@@ -3,7 +3,7 @@ import { ChevronDown, ChevronRight, ExternalLink, CheckCircle, Copy, Router, Glo
 import { cn } from '../../utils/helpers';
 import toast from 'react-hot-toast';
 import { invoke } from '@tauri-apps/api/core';
-import { useTranslation } from 'react-i18next';
+import { useTranslation, Trans } from 'react-i18next';
 
 interface Step {
     id: number;
@@ -130,15 +130,15 @@ export default function PortForwardingGuide({ serverType = 'ASA' }: PortForwardi
                         <ul className="space-y-2 text-sm">
                             <li className="flex items-center gap-2">
                                 <Router className="w-4 h-4 text-cyan-400" />
-                                <span className="text-white">Advanced → Port Forwarding</span>
+                                <span className="text-white">{t('settings.portForwarding.steps.findSettings.paths.advanced')}</span>
                             </li>
                             <li className="flex items-center gap-2">
                                 <Settings className="w-4 h-4 text-cyan-400" />
-                                <span className="text-white">NAT/QoS → Port Forwarding</span>
+                                <span className="text-white">{t('settings.portForwarding.steps.findSettings.paths.natQos')}</span>
                             </li>
                             <li className="flex items-center gap-2">
                                 <Shield className="w-4 h-4 text-cyan-400" />
-                                <span className="text-white">Firewall → Port Forwarding</span>
+                                <span className="text-white">{t('settings.portForwarding.steps.findSettings.paths.firewall')}</span>
                             </li>
                         </ul>
                     </div>
@@ -161,7 +161,7 @@ export default function PortForwardingGuide({ serverType = 'ASA' }: PortForwardi
                                     <th className="text-left p-3 text-slate-400">{t('settings.portForwarding.steps.addRules.headers.port')}</th>
                                     <th className="text-left p-3 text-slate-400">{t('settings.portForwarding.steps.addRules.headers.protocol')}</th>
                                     <th className="text-left p-3 text-slate-400">{t('settings.portForwarding.steps.addRules.headers.purpose')}</th>
-                                    <th className="text-left p-3 text-slate-400">{t('settings.portForwarding.steps.addRules.headers.required', 'Required')}</th>
+                                    <th className="text-left p-3 text-slate-400">{t('settings.portForwarding.steps.addRules.headers.required')}</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-700/50">
@@ -177,13 +177,13 @@ export default function PortForwardingGuide({ serverType = 'ASA' }: PortForwardi
                                             <td className="p-3 font-mono text-cyan-400">7778</td>
                                             <td className="p-3 text-purple-400">UDP</td>
                                             <td className="p-3 text-slate-300">{t('settings.portForwarding.steps.addRules.purposes.gamePlus')}</td>
-                                            <td className="p-3"><span className="text-amber-400 font-bold text-xs">✓ ASE Only</span></td>
+                                            <td className="p-3"><span className="text-amber-400 font-bold text-xs">✓ {t('settings.portForwarding.steps.addRules.aseOnly')}</span></td>
                                         </tr>
                                         <tr>
                                             <td className="p-3 font-mono text-cyan-400">27015</td>
                                             <td className="p-3 text-purple-400">UDP</td>
                                             <td className="p-3 text-slate-300">{t('settings.portForwarding.steps.addRules.purposes.query')}</td>
-                                            <td className="p-3"><span className="text-amber-400 font-bold text-xs">✓ ASE Only</span></td>
+                                            <td className="p-3"><span className="text-amber-400 font-bold text-xs">✓ {t('settings.portForwarding.steps.addRules.aseOnly')}</span></td>
                                         </tr>
                                     </>
                                 )}
@@ -191,7 +191,7 @@ export default function PortForwardingGuide({ serverType = 'ASA' }: PortForwardi
                                     <td className="p-3 font-mono text-cyan-400">27020</td>
                                     <td className="p-3 text-blue-400">TCP</td>
                                     <td className="p-3 text-slate-300">{t('settings.portForwarding.steps.addRules.purposes.rcon')}</td>
-                                    <td className="p-3"><span className="text-slate-500 font-bold text-xs">Optional</span></td>
+                                    <td className="p-3"><span className="text-slate-500 font-bold text-xs">{t('common.optional')}</span></td>
                                 </tr>
                             </tbody>
                         </table>
@@ -200,8 +200,11 @@ export default function PortForwardingGuide({ serverType = 'ASA' }: PortForwardi
                         <div className="flex items-start gap-2 bg-sky-500/5 border border-sky-500/15 rounded-lg p-3">
                             <Info className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
                             <p className="text-xs text-sky-300/90 leading-relaxed">
-                                <strong>ASA Note:</strong> ARK: Survival Ascended only requires <strong>port 7777 UDP</strong>. 
-                                Unlike ASE, ports 7778 (peer) and 27015 (query) are <em>not</em> needed — the engine handles them internally.
+                                <Trans
+                                    i18nKey="settings.portForwarding.steps.addRules.asaNote"
+                                    defaults="<b>ASA Note:</b> ARK: Survival Ascended only requires <b>port 7777 UDP</b>. Unlike ASE, ports 7778 (peer) and 27015 (query) are <em>not</em> needed — the engine handles them internally."
+                                    components={{ b: <strong />, em: <em /> }}
+                                />
                             </p>
                         </div>
                     )}
