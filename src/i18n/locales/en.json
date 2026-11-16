@@ -834,7 +834,8 @@
       "unknownError": "Unknown error",
       "updateFailed": "Update Failed:",
       "updateOutdatedTooltip": "Update all outdated servers simultaneously in parallel",
-      "updateSelectedTooltip": "Update selected servers concurrently in parallel"
+      "updateSelectedTooltip": "Update selected servers concurrently in parallel",
+      "openInExplorer": "Open in Explorer"
     }
   },
   "configEditor": {

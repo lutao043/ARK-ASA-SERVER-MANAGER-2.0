@@ -835,7 +835,8 @@
       "unknownError": "未知错误",
       "updateFailed": "更新失败：",
       "updateOutdatedTooltip": "并行同时更新所有版本过旧的服务器",
-      "updateSelectedTooltip": "并行同时更新选中的服务器"
+      "updateSelectedTooltip": "并行同时更新选中的服务器",
+      "openInExplorer": "打开所在文件夹"
     }
   },
   "configEditor": {
