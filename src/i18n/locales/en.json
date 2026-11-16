@@ -2928,9 +2928,9 @@
     "tabs": {
       "webhook": "Webhook",
       "bot": "Bot Integration",
-      "admin": "Admin Commands",
+      "admin": "Admin & Security",
       "alerts": "Alerts",
-      "activity": "Activity",
+      "activity": "Recent Events",
       "players": "Linked Players",
       "audit": "Audit Logs",
       "diagnostics": "Diagnostics"

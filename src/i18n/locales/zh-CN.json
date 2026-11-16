@@ -2949,9 +2949,9 @@
     "tabs": {
       "webhook": "Webhook",
       "bot": "Bot 集成",
-      "admin": "管理员命令",
+      "admin": "管理与安全",
       "alerts": "警报",
-      "activity": "活动",
+      "activity": "最近事件",
       "players": "已关联玩家",
       "audit": "审计日志",
       "diagnostics": "诊断"
