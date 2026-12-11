@@ -4,7 +4,7 @@ use crate::services::server_installer::ServerInstaller;
 use crate::{AppState, RconState};
 use anyhow::Error as AnyhowError;
 use rusqlite::Row;
-use std::path::PathBuf;
+use std::path::{Component, Path, PathBuf};
 use tauri::{Emitter, Manager, State};
 
 #[tauri::command]
@@ -304,24 +304,8 @@ pub async fn fetch_steam_app_build_id(app_id: &str) -> Result<String, String> {
     let primary_url = format!("https://api.steamcmd.net/v1/info/{}", app_id);
     if let Ok(resp) = client.get(&primary_url).header("User-Agent", "ARK-ASA-Server-Manager").send().await {
         if let Ok(json) = resp.json::<serde_json::Value>().await {
-            if let Some(data) = json.get("data").and_then(|d| d.get(app_id)) {
-                if let Some(buildid) = data
-                    .get("depots")
-                    .and_then(|d| d.get("branches"))
-                    .and_then(|b| b.get("public"))
-                    .and_then(|p| p.get("buildid"))
-                {
-                    if let Some(id_str) = buildid.as_str() { return Ok(id_str.to_string()); }
-                    if let Some(id_u64) = buildid.as_u64() { return Ok(id_u64.to_string()); }
-                }
-                if let Some(buildid) = data
-                    .get("branches")
-                    .and_then(|b| b.get("public"))
-                    .and_then(|p| p.get("buildid"))
-                {
-                    if let Some(id_str) = buildid.as_str() { return Ok(id_str.to_string()); }
-                    if let Some(id_u64) = buildid.as_u64() { return Ok(id_u64.to_string()); }
-                }
+            if let Some(build_id) = crate::services::server_installer::extract_remote_build_id_from_json(&json, app_id) {
+                return Ok(build_id);
             }
         }
     }
@@ -715,6 +699,8 @@ pub async fn clone_server(
         ip_address,
         server_type,
         battleye,
+        custom_args,
+        rcon_enabled,
     ) = {
         let db = state
             .db
@@ -726,7 +712,8 @@ pub async fn clone_server(
 
         conn.query_row(
             "SELECT name, install_path, map_name, session_name, game_port, query_port, rcon_port,
-             max_players, server_password, admin_password, ip_address, server_type, battleye FROM servers WHERE id = ?1",
+             max_players, server_password, admin_password, ip_address, server_type, battleye,
+             custom_args, COALESCE(rcon_enabled, 1) FROM servers WHERE id = ?1",
             [source_server_id],
             |row| {
                 Ok((
@@ -743,14 +730,19 @@ pub async fn clone_server(
                     row.get::<_, Option<String>>(10)?,
                     row.get::<_, String>(11).unwrap_or_else(|_| "ASA".to_string()),
                     row.get::<_, i32>(12).unwrap_or(1) != 0,
+                    row.get::<_, Option<String>>(13).unwrap_or(None),
+                    row.get::<_, i32>(14).unwrap_or(1) != 0,
                 ))
             },
         )
         .map_err(|e| format!("Source server not found: {}", e))?
     };
 
-    // Generate system auto-server name (server1, server2, server3...)
-    let new_name = {
+    let source_path = PathBuf::from(&install_path);
+    let parent_dir = source_path.parent().unwrap_or(&source_path);
+
+    // Generate unique server name, install path, and conflict-free ports across all servers
+    let (new_name, new_install_path, new_game_port, new_query_port, new_rcon_port) = {
         let db = state
             .db
             .lock()
@@ -759,29 +751,81 @@ pub async fn clone_server(
             .get_connection()
             .map_err(|e: std::sync::PoisonError<_>| e.to_string())?;
 
+        let mut existing_paths: std::collections::HashSet<String> = std::collections::HashSet::new();
+        let mut used_ports: std::collections::HashSet<u16> = std::collections::HashSet::new();
+
+        if let Ok(mut stmt) = conn.prepare("SELECT install_path, game_port, query_port, rcon_port FROM servers") {
+            if let Ok(mut rows) = stmt.query([]) {
+                while let Ok(Some(row)) = rows.next() {
+                    if let Ok(p) = row.get::<_, String>(0) {
+                        existing_paths.insert(p.replace('\\', "/").trim_end_matches('/').to_lowercase());
+                    }
+                    if let Ok(gp) = row.get::<_, u16>(1) { if gp > 0 { used_ports.insert(gp); } }
+                    if let Ok(qp) = row.get::<_, u16>(2) { if qp > 0 { used_ports.insert(qp); } }
+                    if let Ok(rp) = row.get::<_, u16>(3) { if rp > 0 { used_ports.insert(rp); } }
+                }
+            }
+        }
+        if let Ok(mut stmt) = conn.prepare("SELECT install_path, port, query_port, rcon_port FROM ase_servers") {
+            if let Ok(mut rows) = stmt.query([]) {
+                while let Ok(Some(row)) = rows.next() {
+                    if let Ok(p) = row.get::<_, String>(0) {
+                        existing_paths.insert(p.replace('\\', "/").trim_end_matches('/').to_lowercase());
+                    }
+                    if let Ok(gp) = row.get::<_, u16>(1) { if gp > 0 { used_ports.insert(gp); } }
+                    if let Ok(qp) = row.get::<_, u16>(2) { if qp > 0 { used_ports.insert(qp); } }
+                    if let Ok(rp) = row.get::<_, u16>(3) { if rp > 0 { used_ports.insert(rp); } }
+                }
+            }
+        }
+
         let mut counter = 1u32;
-        loop {
+        let (chosen_name, chosen_path) = loop {
             let candidate = format!("server{}", counter);
-            let exists: bool = conn
+            let candidate_path = parent_dir.join(&candidate);
+            let norm_candidate = candidate_path.to_string_lossy().replace('\\', "/").trim_end_matches('/').to_lowercase();
+            let name_exists: bool = conn
                 .query_row(
-                    "SELECT EXISTS(SELECT 1 FROM servers WHERE name = ?1)",
+                    "SELECT EXISTS(SELECT 1 FROM servers WHERE LOWER(name) = LOWER(?1))",
                     [&candidate],
                     |row| row.get(0),
                 )
                 .unwrap_or(false);
-            if !exists {
-                break candidate;
+            if !name_exists && !existing_paths.contains(&norm_candidate) && !candidate_path.exists() {
+                break (candidate, candidate_path);
             }
             counter += 1;
-        }
-    };
-    let source_path = PathBuf::from(&install_path);
-    let new_install_path = source_path.parent().unwrap_or(&source_path).join(&new_name);
+        };
 
-    // Offset ports by 10 to avoid conflicts
-    let new_game_port = game_port + 10;
-    let new_query_port = query_port + 10;
-    let new_rcon_port = rcon_port + 10;
+        let pick_free_port = |base: u16, extra_used: &[u16]| -> u16 {
+            let mut p = base.saturating_add(10);
+            if p < 1024 { p = 7787; }
+            while used_ports.contains(&p) || extra_used.contains(&p) {
+                p = if p >= 65500 { 10000 } else { p + 10 };
+            }
+            p
+        };
+
+        let gp = pick_free_port(game_port, &[]);
+        let qp = pick_free_port(query_port, &[gp]);
+        let rp = pick_free_port(rcon_port, &[gp, qp]);
+
+        (chosen_name, chosen_path, gp, qp, rp)
+    };
+
+    // Strip explicit port override flags from cloned custom_args so the clone uses its new ports
+    let cloned_custom_args = custom_args.map(|args| {
+        let filtered: Vec<&str> = args
+            .split_whitespace()
+            .filter(|tok| {
+                let low = tok.to_lowercase();
+                !low.starts_with("-port=")
+                    && !low.starts_with("-queryport=")
+                    && !low.starts_with("-rconport=")
+            })
+            .collect();
+        filtered.join(" ")
+    }).filter(|s| !s.is_empty());
 
     // Create new install directory
     std::fs::create_dir_all(&new_install_path)
@@ -804,7 +848,7 @@ pub async fn clone_server(
         }
 
         // Ensure the cloned GameUserSettings.ini has the newly assigned offset ports and session name
-        // to prevent port collisions with the source server or reversion by INI sync
+        // across ServerSettings, URL, and SessionSettings to prevent port collisions or INI sync reversion
         let gus_dst = dest_config_dir.join("GameUserSettings.ini");
         if gus_dst.exists() {
             if let Ok(content) = crate::services::ini_parser::IniParser::read_file_to_string(&gus_dst) {
@@ -812,7 +856,10 @@ pub async fn clone_server(
                 updated = crate::services::ini_parser::IniParser::update_key(&updated, "ServerSettings", "RCONPort", &new_rcon_port.to_string());
                 updated = crate::services::ini_parser::IniParser::update_key(&updated, "ServerSettings", "Port", &new_game_port.to_string());
                 updated = crate::services::ini_parser::IniParser::update_key(&updated, "ServerSettings", "QueryPort", &new_query_port.to_string());
-                updated = crate::services::ini_parser::IniParser::update_key(&updated, "ServerSettings", "SessionName", &format!("\"{}\"", new_name));
+                updated = crate::services::ini_parser::IniParser::update_key(&updated, "ServerSettings", "SessionName", &new_name);
+                updated = crate::services::ini_parser::IniParser::update_key(&updated, "URL", "Port", &new_game_port.to_string());
+                updated = crate::services::ini_parser::IniParser::update_key(&updated, "URL", "QueryPort", &new_query_port.to_string());
+                updated = crate::services::ini_parser::IniParser::update_key(&updated, "SessionSettings", "SessionName", &new_name);
                 let _ = crate::services::ini_parser::IniParser::write_string_to_file_utf8(&gus_dst, &updated);
                 println!(
                     "  🔒 [Clone Guard] Automatically updated cloned GameUserSettings.ini with unique ports (RCON: {}, Game: {}, Query: {}) and SessionName ({})",
@@ -822,7 +869,7 @@ pub async fn clone_server(
         }
     }
 
-    // Insert new server into database
+    // Insert new server into database and clone mods list
     let new_id = {
         let db = state
             .db
@@ -834,8 +881,8 @@ pub async fn clone_server(
 
         conn.execute(
             "INSERT INTO servers (name, install_path, status, game_port, query_port, rcon_port,
-             max_players, admin_password, map_name, session_name, server_password, ip_address, server_type, battleye)
-             VALUES (?1, ?2, 'stopped', ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+             max_players, admin_password, map_name, session_name, server_password, ip_address, server_type, battleye, custom_args, rcon_enabled)
+             VALUES (?1, ?2, 'stopped', ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
             rusqlite::params![
                 new_name,
                 new_install_path.to_string_lossy(),
@@ -850,16 +897,25 @@ pub async fn clone_server(
                 ip_address,
                 server_type.clone(),
                 if battleye { 1 } else { 0 },
+                cloned_custom_args,
+                if rcon_enabled { 1 } else { 0 },
             ],
         )
         .map_err(|e: rusqlite::Error| e.to_string())?;
 
-        conn.last_insert_rowid()
+        let cloned_id = conn.last_insert_rowid();
+        let _ = conn.execute(
+            "INSERT INTO mods (server_id, mod_id, name, version, author, description, workshop_url, thumbnail_url, server_type, enabled, load_order, last_updated)
+             SELECT ?1, mod_id, name, version, author, description, workshop_url, thumbnail_url, server_type, enabled, load_order, last_updated
+             FROM mods WHERE server_id = ?2",
+            rusqlite::params![cloned_id, source_server_id],
+        );
+        cloned_id
     };
 
     println!(
-        "  ✅ Cloned server {} -> {} (ID: {})",
-        source_server_id, new_name, new_id
+        "  ✅ Cloned server {} -> {} (ID: {}, path: {:?}, ports: {}/{}/{})",
+        source_server_id, new_name, new_id, new_install_path, new_game_port, new_query_port, new_rcon_port
     );
 
     Ok(Server {
@@ -882,10 +938,10 @@ pub async fn clone_server(
             session_name: new_name.clone(),
             motd: None,
             mods: vec![],
-            custom_args: None,
+            custom_args: cloned_custom_args,
         },
         rcon_config: RconConfig {
-            enabled: true,
+            enabled: rcon_enabled,
             password: admin_password,
         },
         ip_address,
@@ -1123,6 +1179,36 @@ pub async fn start_server(
     perform_server_startup(&app_handle, server_id, update_on_start, false).await
 }
 
+struct ServerUpdateGuard(i64);
+
+impl ServerUpdateGuard {
+    fn try_acquire(server_id: i64) -> Option<Self> {
+        let mut active = crate::services::server_installer::ACTIVE_SERVER_UPDATES
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        if active.insert(server_id) {
+            Some(Self(server_id))
+        } else {
+            None
+        }
+    }
+
+    fn is_active(server_id: i64) -> bool {
+        crate::services::server_installer::ACTIVE_SERVER_UPDATES
+            .lock()
+            .map(|active| active.contains(&server_id))
+            .unwrap_or(false)
+    }
+}
+
+impl Drop for ServerUpdateGuard {
+    fn drop(&mut self) {
+        if let Ok(mut active) = crate::services::server_installer::ACTIVE_SERVER_UPDATES.lock() {
+            active.remove(&self.0);
+        }
+    }
+}
+
 async fn perform_server_startup(
     app_handle: &tauri::AppHandle,
     server_id: i64,
@@ -1131,26 +1217,60 @@ async fn perform_server_startup(
 ) -> Result<(), String> {
     let state = app_handle.state::<AppState>();
 
+    // Never allow startup to race with an active SteamCMD update for the same server
+    if ServerUpdateGuard::is_active(server_id) {
+        return Err(format!(
+            "Update already in progress for server {}. Please wait for it to finish before starting.",
+            server_id
+        ));
+    }
+
     // Persist the transitional status BEFORE emitting it: the UI reacts to the event by re-reading
     // the server list from the DB, which still said 'stopped' and made the badge flicker back
-    if let Ok(db) = state.db.lock() {
+    let early_install_path = if let Ok(db) = state.db.lock() {
         if let Ok(conn) = db.get_connection() {
             let _ = conn.execute(
                 "UPDATE servers SET status = ?1 WHERE id = ?2",
                 rusqlite::params![if update_on_start { "updating" } else { "starting" }, server_id],
             );
+            conn.query_row(
+                "SELECT install_path FROM servers WHERE id = ?1",
+                [server_id],
+                |row| row.get::<_, String>(0),
+            ).ok()
+        } else {
+            None
         }
-    }
+    } else {
+        None
+    };
 
-    // Emit initial status change so UI updates immediately
+    // Emit initial status & progress immediately so UI never stalls on "Starting SteamCMD wrapper process..."
     if update_on_start {
         let _ = app_handle.emit("server-status-change", serde_json::json!({ "server_id": server_id, "status": "updating" }));
+        if let Some(ref path) = early_install_path {
+            crate::services::server_installer::emit_install_step(
+                app_handle,
+                path,
+                "preparing",
+                2.0,
+                "Syncing server config & preparing pre-start update...",
+                Some("info"),
+            );
+        }
     } else {
         let _ = app_handle.emit("server-status-change", serde_json::json!({ "server_id": server_id, "status": "starting" }));
     }
 
     let result = perform_server_startup_inner(app_handle, server_id, update_on_start, force_wipe_dinos).await;
     if let Err(ref e) = result {
+        // Do not overwrite 'updating' status or clobber active update progress if another update holds the lock
+        let update_still_active = ServerUpdateGuard::is_active(server_id)
+            || e.to_lowercase().contains("update already in progress");
+        if update_still_active {
+            return result;
+        }
+
         // Reset status back to stopped (non-blocking)
         let _ = state.db.lock().map(|db| {
             let _ = db.get_connection().map(|conn| {
@@ -1180,18 +1300,20 @@ async fn perform_server_startup(
         });
 
         // Also emit an install-progress error so any open installer progress UI gets closed or shows the error
-        let install_path_opt = state.db.lock().ok().and_then(|db| {
-            db.get_connection().ok().and_then(|conn| {
-                conn.query_row(
-                    "SELECT install_path FROM servers WHERE id = ?1",
-                    [server_id],
-                    |row| row.get::<_, String>(0)
-                ).ok()
+        let install_path_opt = early_install_path.or_else(|| {
+            state.db.lock().ok().and_then(|db| {
+                db.get_connection().ok().and_then(|conn| {
+                    conn.query_row(
+                        "SELECT install_path FROM servers WHERE id = ?1",
+                        [server_id],
+                        |row| row.get::<_, String>(0)
+                    ).ok()
+                })
             })
         });
         if let Some(path) = install_path_opt {
             let _ = app_handle.emit("install-progress", crate::services::server_installer::InstallProgress {
-                install_path: path,
+                install_path: crate::services::server_installer::normalize_install_path_for_display(&path),
                 stage: "error".to_string(),
                 progress: 0.0,
                 message: e.clone(),
@@ -1490,15 +1612,8 @@ async fn perform_server_startup_inner(
             }
 
             if let Some((p_name, my_port, _)) = port_in_use {
-                if port_wait_attempts < 5 {
-                    port_wait_attempts += 1;
-                    println!("  ⏳ [Startup] {} Port {} busy/closing. Waiting 1s (attempt {}/5)...", p_name, my_port, port_wait_attempts);
-                    crate::services::process_manager::ProcessManager::kill_processes_on_ports(&[my_port]);
-                    tokio::time::sleep(std::time::Duration::from_millis(1000)).await;
-                    continue;
-                }
-
-                // Determine if another RUNNING server in the manager actively owns this port
+                // Determine FIRST whether another RUNNING/STARTING server in the manager actively owns this port.
+                // Never kill processes belonging to another managed server instance!
                 let (owner_name, owner_id) = {
                     let db = state.db.lock().map_err(|e| e.to_string())?;
                     let conn = db.get_connection().map_err(|e| e.to_string())?;
@@ -1523,18 +1638,44 @@ async fn perform_server_startup_inner(
                             }
                         }
                     }
+                    if id == 0 {
+                        if let Ok(mut stmt) = conn.prepare("SELECT id, name, port, query_port, rcon_port FROM ase_servers WHERE status IN ('running', 'online', 'starting', 'restarting')") {
+                            if let Ok(mut rows) = stmt.query([]) {
+                                while let Ok(Some(row)) = rows.next() {
+                                    let other_id: i64 = row.get(0).unwrap_or(0);
+                                    let other_name_str: String = row.get(1).unwrap_or_default();
+                                    let other_gp: u16 = row.get(2).unwrap_or(0);
+                                    let other_qp: u16 = row.get(3).unwrap_or(0);
+                                    let other_rp: u16 = row.get(4).unwrap_or(0);
+                                    if other_gp == my_port || other_qp == my_port || other_rp == my_port {
+                                        name = other_name_str;
+                                        id = -other_id;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                    }
                     (name, id)
                 };
 
-                if owner_id > 0 {
+                if owner_id != 0 {
                     return Err(format!(
-                        "{} Port {} is actively in use by running server '{}' (ID: {}). Stop the other server before starting.",
-                        p_name, my_port, owner_name, owner_id
+                        "{} Port {} is actively in use by running server '{}' (ID: {}). Change ports or stop the other server before starting.",
+                        p_name, my_port, owner_name, owner_id.abs()
                     ));
-                } else {
-                    println!("  ⚠️ [Startup] Port {} still reported busy after retries, proceeding with launch (Unreal Engine net driver will bind or log).", my_port);
-                    break;
                 }
+
+                if port_wait_attempts < 5 {
+                    port_wait_attempts += 1;
+                    println!("  ⏳ [Startup] {} Port {} busy/closing. Waiting 1s (attempt {}/5)...", p_name, my_port, port_wait_attempts);
+                    state.process_manager.kill_server_ports_safe(server_id, &[my_port]);
+                    tokio::time::sleep(std::time::Duration::from_millis(1000)).await;
+                    continue;
+                }
+
+                println!("  ⚠️ [Startup] Port {} still reported busy after retries, proceeding with launch (Unreal Engine net driver will bind or log).", my_port);
+                break;
             } else {
                 break;
             }
@@ -1680,6 +1821,13 @@ async fn perform_server_startup_inner(
     if update_on_start {
         println!("  🔄 Update requested before start. Initiating SteamCMD update...");
 
+        let _update_guard = ServerUpdateGuard::try_acquire(server_id).ok_or_else(|| {
+            format!(
+                "Update already in progress for server {}. Please wait for it to complete.",
+                server_id
+            )
+        })?;
+
         // Update status to 'updating'
         {
             let db = state
@@ -1696,6 +1844,15 @@ async fn perform_server_startup_inner(
             .map_err(|e| rusqlite::Error::to_string(&e))?;
         }
 
+        crate::services::server_installer::emit_install_step(
+            app_handle,
+            &install_path,
+            "preparing",
+            8.0,
+            "Launching SteamCMD pre-start update...",
+            Some("info"),
+        );
+
         // Run update via SteamCMD
         let installer = ServerInstaller::new(app_handle.clone(), install_path_buf.to_string_lossy().to_string());
         installer.update_server(&install_path_buf, &server_type).await?;
@@ -1703,6 +1860,13 @@ async fn perform_server_startup_inner(
     } else if !executable.exists() {
         // Server executable not found, trigger installation
         println!("  📥 Server executable not found, starting automatic download...");
+
+        let _update_guard = ServerUpdateGuard::try_acquire(server_id).ok_or_else(|| {
+            format!(
+                "Update already in progress for server {}. Please wait for it to complete.",
+                server_id
+            )
+        })?;
 
         // Update status to 'updating' to show download progress
         {
@@ -1719,6 +1883,16 @@ async fn perform_server_startup_inner(
             )
             .map_err(|e: rusqlite::Error| e.to_string())?;
         }
+
+        let _ = app_handle.emit("server-status-change", serde_json::json!({ "server_id": server_id, "status": "updating" }));
+        crate::services::server_installer::emit_install_step(
+            app_handle,
+            &install_path,
+            "preparing",
+            8.0,
+            "Server files missing — downloading server via SteamCMD...",
+            Some("info"),
+        );
 
         // Run the installation via SteamCMD
         let installer = ServerInstaller::new(app_handle.clone(), install_path_buf.to_string_lossy().to_string());
@@ -2324,8 +2498,8 @@ pub async fn restart_server(state: State<'_, AppState>, server_id: i64, wipe_din
         }
     }
 
-    // Kill lingering socket holders and wait for ports to be completely free
-    crate::services::process_manager::ProcessManager::kill_processes_on_ports(&target_ports);
+    // Kill lingering socket holders ONLY if not owned/tracked by another server
+    state.process_manager.kill_server_ports_safe(server_id, &target_ports);
     for &p in &target_ports {
         let mut wait_count = 0;
         let is_udp = target_ports.first() == Some(&p) || (target_ports.len() > 1 && target_ports.get(1) == Some(&p));
@@ -2777,35 +2951,34 @@ pub async fn update_server_settings(
 #[tauri::command]
 pub async fn update_server(
     app_handle: tauri::AppHandle,
-    state: State<'_, AppState>,
+    _state: State<'_, AppState>,
     server_id: i64,
 ) -> Result<bool, String> {
+    update_server_with_options(app_handle, server_id, false).await
+}
+
+pub(crate) async fn update_server_with_options(
+    app_handle: tauri::AppHandle,
+    server_id: i64,
+    skip_backup: bool,
+) -> Result<bool, String> {
+    let state = app_handle.state::<AppState>();
     let log_msg = |msg: &str| {
         log::info!("[update_server_cmd] {}", msg);
     };
 
-    log_msg(&format!("📥 update_server called for server_id {}", server_id));
+    log_msg(&format!("📥 update_server called for server_id {} (skip_backup={})", server_id, skip_backup));
 
     // Guard against duplicate / concurrent update executions on the same server
-    {
-        let mut active = crate::services::server_installer::ACTIVE_SERVER_UPDATES.lock().unwrap_or_else(|e| e.into_inner());
-        if !active.insert(server_id) {
-            let msg = format!("⚠️ Update already in progress for server_id {}. Request ignored.", server_id);
+    let _update_guard = match ServerUpdateGuard::try_acquire(server_id) {
+        Some(guard) => guard,
+        None => {
+            let msg = format!("⚠️ Update already in progress for server {}.", server_id);
             log_msg(&msg);
             println!("{}", msg);
-            return Ok(false);
+            return Err(format!("Update already in progress for server {}.", server_id));
         }
-    }
-
-    struct UpdateGuard(i64);
-    impl Drop for UpdateGuard {
-        fn drop(&mut self) {
-            if let Ok(mut active) = crate::services::server_installer::ACTIVE_SERVER_UPDATES.lock() {
-                active.remove(&self.0);
-            }
-        }
-    }
-    let _update_guard = UpdateGuard(server_id);
+    };
 
     // Emit initial status change so UI updates immediately
     let _ = app_handle.emit("server-status-change", serde_json::json!({ "server_id": server_id, "status": "updating" }));
@@ -2852,56 +3025,83 @@ pub async fn update_server(
 
         log_msg(&format!("Fetched: install_path='{}', server_type='{}'", install_path, server_type));
 
-        // 🛑 CRITICAL FIX: Gracefully stop server process first to release file locks on binaries & DLLs
-        log_msg("Stopping server process to release binary file locks...");
-        let _ = state.process_manager.stop_server_with_reason(
-            server_id,
-            crate::services::process_manager::StopReason::UpdateRequired,
+        // Update DB status to 'updating' early so refreshes stay consistent with UI
+        {
+            let db = state.db.lock().map_err(|e| e.to_string())?;
+            let conn = db.get_connection().map_err(|e| e.to_string())?;
+            conn.execute("UPDATE servers SET status = 'updating' WHERE id = ?1", [server_id])
+                .map_err(|e| e.to_string())?;
+        }
+
+        // Emit immediate pre-SteamCMD stopping progress instead of leaving UI at "Starting SteamCMD wrapper process..."
+        crate::services::server_installer::emit_install_step(
+            &app_handle,
+            &install_path,
+            "stopping",
+            2.0,
+            "Stopping server process to release binary file locks...",
+            Some("info"),
         );
-        // Wait up to 12 seconds for the server to completely exit and release file locks
+
+        // Stop server process on blocking thread with a bounded timeout so synchronous tasklist/taskkill/netstat never stalls Tokio
+        log_msg("Stopping server process to release binary file locks...");
+        let ah_stop = app_handle.clone();
+        let stop_wait = tokio::time::timeout(
+            std::time::Duration::from_secs(30),
+            tokio::task::spawn_blocking(move || {
+                let st = ah_stop.state::<AppState>();
+                st.process_manager.stop_server_with_reason(
+                    server_id,
+                    crate::services::process_manager::StopReason::UpdateRequired,
+                )
+            }),
+        )
+        .await;
+
+        match stop_wait {
+            Ok(Ok(Ok(()))) => {}
+            Ok(Ok(Err(e))) => log_msg(&format!("⚠️ Stop warning before update: {}", e)),
+            Ok(Err(e)) => log_msg(&format!("⚠️ Stop worker join error: {}", e)),
+            Err(_) => log_msg("⚠️ Stop operation timed out after 30s; proceeding with verification..."),
+        }
+
+        // Wait for tracked process exit and ensure any OS server process inside install_path has released binary file locks
         for _ in 0..12 {
             if !state.process_manager.is_server_running(server_id) {
                 break;
             }
             tokio::time::sleep(std::time::Duration::from_secs(1)).await;
         }
+        let check_path = install_path.clone();
+        let check_type = server_type.clone();
+        for _ in 0..8 {
+            let p = check_path.clone();
+            let t = check_type.clone();
+            let still_alive = tokio::task::spawn_blocking(move || {
+                crate::services::process_manager::find_game_server_pid_by_install_path(&p, &t, None, None, None, None).is_some()
+            })
+            .await
+            .unwrap_or(false);
+            if !still_alive {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+        }
         tokio::time::sleep(std::time::Duration::from_millis(500)).await;
 
-        // Update status to updating
-        {
-            log_msg("Locking state.db to update status to updating...");
-            let db = state
-                .db
-                .lock()
-                .map_err(|e: std::sync::PoisonError<_>| {
-                    let err = e.to_string();
-                    log_msg(&format!("Failed to lock state.db for status update: {}", err));
-                    err
-                })?;
-            log_msg("Acquiring connection for status update...");
-            let conn = db
-                .get_connection()
-                .map_err(|e: std::sync::PoisonError<_>| {
-                    let err = e.to_string();
-                    log_msg(&format!("Failed to acquire connection for status update: {}", err));
-                    err
-                })?;
-            log_msg("Executing UPDATE status = 'updating'...");
-            conn.execute(
-                "UPDATE servers SET status = 'updating' WHERE id = ?1",
-                [server_id],
-            )
-            .map_err(|e: rusqlite::Error| {
-                let err = e.to_string();
-                log_msg(&format!("Failed to execute UPDATE status = 'updating': {}", err));
-                err
-            })?;
-        }
+        crate::services::server_installer::emit_install_step(
+            &app_handle,
+            &install_path,
+            "stopping",
+            4.0,
+            "Server process stopped. Preparing update...",
+            Some("info"),
+        );
 
-        log_msg("Status updated to 'updating' in DB. Checking backup policy...");
-
-        // Check backup policy
-        let backup_before_update = {
+        // Check backup policy (skipped if caller explicitly disables duplicate pre-update backups)
+        let backup_before_update = if skip_backup {
+            false
+        } else {
             let db = state.db.lock().map_err(|e| e.to_string())?;
             let conn = db.get_connection().map_err(|e| e.to_string())?;
             conn.query_row(
@@ -2913,14 +3113,42 @@ pub async fn update_server(
 
         if backup_before_update {
             log_msg(&format!("💾 Policy Active: Creating backup before update for server {}...", server_id));
+            crate::services::server_installer::emit_install_step(
+                &app_handle,
+                &install_path,
+                "backing_up",
+                6.0,
+                "Creating pre-update backup (saves, configs & mods)...",
+                Some("info"),
+            );
             match crate::commands::backup::create_backup(
                 state.clone(),
                 server_id,
                 "pre-update".to_string(),
                 None,
             ).await {
-                Ok(_) => log_msg("✅ Pre-update backup created successfully"),
-                Err(err) => log_msg(&format!("⚠️ Pre-update backup failed: {}", err)),
+                Ok(_) => {
+                    log_msg("✅ Pre-update backup created successfully");
+                    crate::services::server_installer::emit_install_step(
+                        &app_handle,
+                        &install_path,
+                        "preparing",
+                        9.0,
+                        "Pre-update backup completed. Initializing SteamCMD...",
+                        Some("success"),
+                    );
+                }
+                Err(err) => {
+                    log_msg(&format!("⚠️ Pre-update backup failed: {}", err));
+                    crate::services::server_installer::emit_install_step(
+                        &app_handle,
+                        &install_path,
+                        "preparing",
+                        9.0,
+                        &format!("Pre-update backup warning: {}. Proceeding with update...", err),
+                        Some("warning"),
+                    );
+                }
             }
         }
 
@@ -2936,7 +3164,7 @@ pub async fn update_server(
         // Emit final install-progress completion event
         let completion_msg = if was_updated { "Server updated!" } else { "Server up to date!" };
         let _ = app_handle.emit("install-progress", crate::services::server_installer::InstallProgress {
-            install_path: install_path.clone(),
+            install_path: crate::services::server_installer::normalize_install_path_for_display(&install_path),
             stage: "complete".to_string(),
             progress: 100.0,
             message: completion_msg.to_string(),
@@ -2978,7 +3206,7 @@ pub async fn update_server(
             });
             if let Some(path) = install_path_opt {
                 let _ = app_handle.emit("install-progress", crate::services::server_installer::InstallProgress {
-                    install_path: path,
+                    install_path: crate::services::server_installer::normalize_install_path_for_display(&path),
                     stage: "error".to_string(),
                     progress: 0.0,
                     message: e.clone(),
@@ -3669,6 +3897,90 @@ pub struct ImportPreview {
     pub save_file_size: u64,
     #[serde(default)]
     pub save_last_modified: Option<String>,
+    // Steam game client folder guard
+    #[serde(default)]
+    pub is_game_client_install: bool,
+    #[serde(default)]
+    pub client_install_message: Option<String>,
+}
+
+/// Result of checking whether a folder is a Steam ARK game client installation instead of a server.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ClientInstallDetection {
+    pub app_id: &'static str,
+    pub reason: String,
+}
+
+fn has_dedicated_server_binary(path: &std::path::Path) -> bool {
+    let win64 = path.join("ShooterGame").join("Binaries").join("Win64");
+    let linux64 = path.join("ShooterGame").join("Binaries").join("Linux");
+    win64.join("ArkAscendedServer.exe").exists()
+        || linux64.join("ArkAscendedServer").exists()
+        || win64.join("ShooterGameServer.exe").exists()
+        || linux64.join("ShooterGameServer").exists()
+}
+
+fn has_steam_client_manifest(path: &std::path::Path, app_id: &str) -> bool {
+    let folder_name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().to_lowercase());
+    let manifest_name = format!("appmanifest_{}.acf", app_id);
+
+    // Search `<steamapps>/<manifest_name>` when path is `<steamapps>/common/<Game>` or direct
+    let mut candidate_dirs: Vec<&std::path::Path> = Vec::new();
+    if let Some(parent) = path.parent() {
+        candidate_dirs.push(parent);
+        if let Some(grandparent) = parent.parent() {
+            candidate_dirs.push(grandparent);
+        }
+    }
+
+    for dir in candidate_dirs {
+        let manifest_path = dir.join(&manifest_name);
+        if manifest_path.exists() {
+            if let Ok(text) = std::fs::read_to_string(&manifest_path) {
+                let lower = text.to_lowercase();
+                if let Some(ref fname) = folder_name {
+                    if lower.contains(&format!("\"{}\"", fname)) {
+                        return true;
+                    }
+                } else {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+/// Detects when a user selects their playable Steam ARK client folder (AppID `2399830` for ASA or
+/// `346110` for ASE) instead of a dedicated server folder (`2430930` / `376030`).
+pub fn detect_steam_client_install(path: &std::path::Path) -> Option<ClientInstallDetection> {
+    if has_dedicated_server_binary(path) {
+        return None;
+    }
+
+    let win64 = path.join("ShooterGame").join("Binaries").join("Win64");
+    let has_asa_client_exe = win64.join("ArkAscended.exe").exists() || path.join("ArkAscended.exe").exists();
+    let has_ase_client_exe = win64.join("ShooterGame.exe").exists()
+        || win64.join("ShooterGame_BE.exe").exists()
+        || path.join("ShooterGame.exe").exists();
+
+    if has_asa_client_exe || has_steam_client_manifest(path, "2399830") {
+        return Some(ClientInstallDetection {
+            app_id: "2399830",
+            reason: "This folder contains your ARK: Survival Ascended Steam game client (AppID 2399830), not dedicated server files (AppID 2430930). Game client files cannot directly host via ASM2, and importing this folder would download server files (~60+ GB) into your Steam game directory. Deploy a dedicated server in a separate folder instead, then use Import Save if you want to migrate a singleplayer/non-dedicated world.".to_string(),
+        });
+    }
+
+    if has_ase_client_exe || has_steam_client_manifest(path, "346110") {
+        return Some(ClientInstallDetection {
+            app_id: "346110",
+            reason: "This folder contains your ARK: Survival Evolved Steam game client (AppID 346110), not dedicated server files (AppID 376030). Game client files cannot directly host via ASM2. Deploy a dedicated server in a separate folder instead, then use Import Save to migrate your world.".to_string(),
+        });
+    }
+
+    None
 }
 
 /// Parse all importable settings from an ARK installation path (works for both ASA and ASE).
@@ -4075,6 +4387,15 @@ pub fn parse_import_settings(install_path: &std::path::Path, server_type: &str) 
         }
     }
 
+    let client_detection = detect_steam_client_install(install_path);
+    let (is_game_client_install, client_install_message) = match client_detection {
+        Some(det) => {
+            warnings.insert(0, det.reason.clone());
+            (true, Some(det.reason))
+        }
+        None => (false, None),
+    };
+
     ImportPreview {
         map_name: detected_map,
         session_name,
@@ -4101,6 +4422,8 @@ pub fn parse_import_settings(install_path: &std::path::Path, server_type: &str) 
         tribe_count,
         save_file_size,
         save_last_modified,
+        is_game_client_install,
+        client_install_message,
     }
 }
 
@@ -4135,6 +4458,10 @@ pub async fn import_server(
     }
 
     println!("📥 Importing server from: {}", install_path);
+
+    if let Some(client_info) = detect_steam_client_install(&path) {
+        return Err(client_info.reason);
+    }
 
     // Validate that this looks like an ARK server installation
     let exe_path = path
@@ -4425,7 +4752,7 @@ pub async fn cancel_installation(
     };
 
     println!("  🛑 [CANCEL-INSTALL] Terminating active SteamCMD processes...");
-    let _ = steamcmd.kill_existing_processes();
+    let _ = steamcmd.kill_existing_processes_async().await;
 
     // 2. Optionally clear SteamCMD cache
     if clear_cache.unwrap_or(false) {
@@ -4745,8 +5072,554 @@ pub async fn get_server_visibility_status(
 #[derive(serde::Serialize, Clone)]
 struct MoveProgressPayload {
     server_id: i64,
+    is_ase: bool,
     status: String,
     progress: f32,
+    is_complete: bool,
+    is_error: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PathMoveRelation {
+    ExactSame,
+    CaseOnlyRename,
+    OverlappingSubdir,
+    SameVolume,
+    CrossVolume,
+}
+
+/// Validates a leaf directory name against cross-platform and Windows filename rules.
+pub fn validate_server_folder_name(name: &str) -> Result<(), String> {
+    if name.is_empty() || name.trim().is_empty() {
+        return Err("Folder name cannot be empty.".to_string());
+    }
+    if name == "." || name == ".." {
+        return Err("Folder name cannot be '.' or '..'.".to_string());
+    }
+    if name.ends_with('.') || name.ends_with(' ') {
+        return Err("Folder name cannot end with a period or space.".to_string());
+    }
+    if name
+        .chars()
+        .any(|c| matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') || c.is_control())
+    {
+        return Err("Folder name contains invalid characters (< > : \" / \\ | ? *).".to_string());
+    }
+    let stem = name.split('.').next().unwrap_or(name).to_ascii_uppercase();
+    if matches!(
+        stem.as_str(),
+        "CON"
+            | "PRN"
+            | "AUX"
+            | "NUL"
+            | "COM1"
+            | "COM2"
+            | "COM3"
+            | "COM4"
+            | "COM5"
+            | "COM6"
+            | "COM7"
+            | "COM8"
+            | "COM9"
+            | "LPT1"
+            | "LPT2"
+            | "LPT3"
+            | "LPT4"
+            | "LPT5"
+            | "LPT6"
+            | "LPT7"
+            | "LPT8"
+            | "LPT9"
+    ) {
+        return Err(format!("'{}' is a reserved Windows folder name.", name));
+    }
+    Ok(())
+}
+
+fn lexical_path_parts(path: &Path) -> (Option<String>, bool, Vec<String>) {
+    let display = crate::services::server_installer::normalize_install_path_for_display(
+        &path.to_string_lossy(),
+    );
+    let mut prefix: Option<String> = None;
+    let mut has_root = false;
+    let mut segments: Vec<String> = Vec::new();
+
+    for comp in Path::new(&display).components() {
+        match comp {
+            Component::Prefix(p) => {
+                prefix = Some(p.as_os_str().to_string_lossy().to_string());
+            }
+            Component::RootDir => {
+                has_root = true;
+            }
+            Component::CurDir => {}
+            Component::ParentDir => {
+                if !segments.is_empty() {
+                    segments.pop();
+                } else if !has_root {
+                    segments.push("..".to_string());
+                }
+            }
+            Component::Normal(s) => {
+                segments.push(s.to_string_lossy().to_string());
+            }
+        }
+    }
+
+    (prefix, has_root, segments)
+}
+
+fn normalize_path_for_compare(path: &Path) -> String {
+    let (prefix, has_root, segments) = lexical_path_parts(path);
+    let mut parts = Vec::new();
+    if let Some(p) = prefix {
+        parts.push(p.to_ascii_lowercase());
+    }
+    if has_root {
+        parts.push(String::new());
+    }
+    for seg in segments {
+        if cfg!(target_os = "windows") {
+            parts.push(seg.to_lowercase());
+        } else {
+            parts.push(seg);
+        }
+    }
+    parts.join(std::path::MAIN_SEPARATOR_STR)
+}
+
+fn segments_equal_case(a: &[String], b: &[String], ignore_case: bool) -> bool {
+    a.len() == b.len()
+        && a.iter().zip(b.iter()).all(|(x, y)| {
+            if ignore_case {
+                x.to_lowercase() == y.to_lowercase()
+            } else {
+                x == y
+            }
+        })
+}
+
+fn segments_starts_with(haystack: &[String], needle: &[String], ignore_case: bool) -> bool {
+    haystack.len() > needle.len() && segments_equal_case(&haystack[..needle.len()], needle, ignore_case)
+}
+
+/// Classifies the relationship between source and destination paths without requiring disk existence.
+pub fn classify_path_relation(old_path: &Path, new_path: &Path) -> PathMoveRelation {
+    let (pref_a, root_a, segs_a) = lexical_path_parts(old_path);
+    let (pref_b, root_b, segs_b) = lexical_path_parts(new_path);
+
+    let pref_a_lower = pref_a.as_ref().map(|s| s.to_ascii_lowercase());
+    let pref_b_lower = pref_b.as_ref().map(|s| s.to_ascii_lowercase());
+
+    let same_prefix_exact = pref_a == pref_b;
+    let same_prefix_ci = pref_a_lower == pref_b_lower;
+
+    if same_prefix_exact && root_a == root_b && segs_a == segs_b {
+        return PathMoveRelation::ExactSame;
+    }
+
+    let ignore_case = cfg!(target_os = "windows");
+    if ignore_case && same_prefix_ci && root_a == root_b && segments_equal_case(&segs_a, &segs_b, true)
+    {
+        return PathMoveRelation::CaseOnlyRename;
+    }
+
+    if same_prefix_ci
+        && root_a == root_b
+        && (segments_starts_with(&segs_b, &segs_a, ignore_case)
+            || segments_starts_with(&segs_a, &segs_b, ignore_case))
+    {
+        return PathMoveRelation::OverlappingSubdir;
+    }
+
+    if cfg!(target_os = "windows") {
+        if same_prefix_ci {
+            PathMoveRelation::SameVolume
+        } else {
+            PathMoveRelation::CrossVolume
+        }
+    } else {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            let nearest_dev = |p: &Path| -> Option<u64> {
+                let mut cur = Some(p);
+                while let Some(c) = cur {
+                    if let Ok(meta) = std::fs::metadata(c) {
+                        return Some(meta.dev());
+                    }
+                    cur = c.parent();
+                }
+                None
+            };
+            if let (Some(da), Some(db)) = (nearest_dev(old_path), nearest_dev(new_path)) {
+                if da != db {
+                    return PathMoveRelation::CrossVolume;
+                }
+            }
+        }
+        PathMoveRelation::SameVolume
+    }
+}
+
+fn is_cross_device_error(err: &std::io::Error) -> bool {
+    match err.raw_os_error() {
+        Some(17) => cfg!(target_os = "windows"), // ERROR_NOT_SAME_DEVICE
+        Some(18) => !cfg!(target_os = "windows"), // EXDEV
+        _ => false,
+    }
+}
+
+fn rename_with_retry(src: &Path, dst: &Path) -> Result<(), std::io::Error> {
+    let mut last_err = None;
+    for attempt in 0..5 {
+        match std::fs::rename(src, dst) {
+            Ok(()) => return Ok(()),
+            Err(e) => {
+                let is_transient = matches!(e.raw_os_error(), Some(5) | Some(32) | Some(33))
+                    || e.kind() == std::io::ErrorKind::PermissionDenied;
+                last_err = Some(e);
+                if !is_transient || attempt == 4 {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(200));
+            }
+        }
+    }
+    Err(last_err.expect("rename retry always records an error"))
+}
+
+fn copy_symlink_entry(src: &Path, dst: &Path) -> Result<(), String> {
+    let target = std::fs::read_link(src)
+        .map_err(|e| format!("Failed to read symlink '{}': {}", src.display(), e))?;
+    #[cfg(windows)]
+    {
+        let is_dir_link = std::fs::metadata(src).map(|m| m.is_dir()).unwrap_or(false);
+        let res = if is_dir_link {
+            std::os::windows::fs::symlink_dir(&target, dst)
+        } else {
+            std::os::windows::fs::symlink_file(&target, dst)
+        };
+        res.map_err(|e| format!("Failed to create symlink '{}': {}", dst.display(), e))
+    }
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(&target, dst)
+            .map_err(|e| format!("Failed to create symlink '{}': {}", dst.display(), e))
+    }
+}
+
+fn sanitize_target_server_path(raw: &str) -> Result<PathBuf, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err("Destination path cannot be empty.".to_string());
+    }
+    let normalized = crate::services::server_installer::normalize_install_path_for_display(trimmed);
+    let mut path = PathBuf::from(&normalized);
+
+    if let Some(leaf) = path.file_name().and_then(|s| s.to_str()) {
+        if leaf.eq_ignore_ascii_case("ShooterGame") {
+            if let Some(parent) = path.parent() {
+                path = parent.to_path_buf();
+            }
+        }
+    }
+
+    if !path.is_absolute() {
+        return Err("Destination path must be an absolute path.".to_string());
+    }
+
+    let folder_name = path
+        .file_name()
+        .and_then(|s| s.to_str())
+        .ok_or_else(|| "Destination path must include a valid server folder name.".to_string())?;
+    validate_server_folder_name(folder_name)?;
+
+    Ok(path)
+}
+
+/// Performs atomic rename, two-step case-only rename, or verified cross-volume copy+swap.
+/// Commits DB via `on_commit_db` while keeping filesystem state consistent on failure.
+pub fn execute_folder_move_fs<F, C>(
+    old_path: &Path,
+    new_path: &Path,
+    emit_progress: &F,
+    on_commit_db: C,
+) -> Result<(), String>
+where
+    F: Fn(f32, &str),
+    C: FnOnce() -> Result<(), String>,
+{
+    use std::fs;
+    use walkdir::WalkDir;
+
+    emit_progress(5.0, "Validating folders...");
+
+    let relation = classify_path_relation(old_path, new_path);
+    match relation {
+        PathMoveRelation::ExactSame => {
+            return Err("The destination folder is identical to the current folder.".to_string());
+        }
+        PathMoveRelation::OverlappingSubdir => {
+            return Err("Cannot move a server folder inside itself or an overlapping parent directory.".to_string());
+        }
+        _ => {}
+    }
+
+    // 1. Relink check: source is absent on disk, destination already exists as a directory
+    if !old_path.exists() && new_path.exists() {
+        if !new_path.is_dir() {
+            return Err("Destination path exists and is a file, not a directory.".to_string());
+        }
+        emit_progress(90.0, "Original folder missing on disk, but target exists. Re-linking server path...");
+        on_commit_db()?;
+        emit_progress(100.0, "Server re-linked successfully!");
+        return Ok(());
+    }
+
+    if !old_path.exists() {
+        return Err(format!(
+            "Source folder '{}' does not exist on disk.",
+            old_path.display()
+        ));
+    }
+
+    // 2. Two-step Windows case-only rename (must run BEFORE checking new_path.exists())
+    if relation == PathMoveRelation::CaseOnlyRename {
+        emit_progress(20.0, "Renaming folder capitalization on same drive...");
+        let parent = old_path
+            .parent()
+            .ok_or_else(|| "Cannot determine parent directory for rename.".to_string())?;
+        let tmp_path = parent.join(format!(
+            ".ark_rename_tmp_{}_{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+
+        rename_with_retry(old_path, &tmp_path).map_err(|e| {
+            format!(
+                "Failed to rename folder (close Windows Explorer or other apps holding handles in this folder): {}",
+                e
+            )
+        })?;
+
+        if let Err(e) = rename_with_retry(&tmp_path, new_path) {
+            let _ = rename_with_retry(&tmp_path, old_path);
+            return Err(format!("Failed to finalize case rename: {}", e));
+        }
+
+        emit_progress(95.0, "Updating database...");
+        if let Err(db_err) = on_commit_db() {
+            if rename_with_retry(new_path, &tmp_path).is_ok() {
+                let _ = rename_with_retry(&tmp_path, old_path);
+            }
+            return Err(db_err);
+        }
+
+        emit_progress(100.0, "Folder renamed successfully!");
+        return Ok(());
+    }
+
+    // 3. Validate destination does not contain existing files
+    let mut had_empty_target = false;
+    if new_path.exists() {
+        if !new_path.is_dir() {
+            return Err("Destination path exists and is a file.".to_string());
+        }
+        let is_empty = fs::read_dir(new_path)
+            .map_err(|e| format!("Failed to inspect destination folder: {}", e))?
+            .next()
+            .is_none();
+        if !is_empty {
+            return Err(
+                "Destination folder exists and is not empty. Please choose a new folder name or an empty directory."
+                    .to_string(),
+            );
+        }
+        had_empty_target = true;
+    }
+
+    if let Some(parent) = new_path.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|e| format!("Failed to create destination parent directory: {}", e))?;
+    }
+
+    // 4. Same-volume instant atomic rename (no slow 150GB fallback on file-lock errors)
+    if relation == PathMoveRelation::SameVolume {
+        if had_empty_target {
+            fs::remove_dir(new_path)
+                .map_err(|e| format!("Failed to replace empty destination directory: {}", e))?;
+        }
+        emit_progress(20.0, "Attempting instant rename on same drive...");
+        match rename_with_retry(old_path, new_path) {
+            Ok(()) => {
+                emit_progress(95.0, "Updating database...");
+                if let Err(db_err) = on_commit_db() {
+                    let _ = rename_with_retry(new_path, old_path);
+                    if had_empty_target {
+                        let _ = fs::create_dir_all(new_path);
+                    }
+                    return Err(db_err);
+                }
+                emit_progress(100.0, "Folder renamed successfully!");
+                return Ok(());
+            }
+            Err(e) => {
+                if had_empty_target {
+                    let _ = fs::create_dir_all(new_path);
+                }
+                if !is_cross_device_error(&e) {
+                    return Err(format!(
+                        "Failed to rename folder in place ({}). Make sure Windows Explorer, antivirus, or another program is not holding open files inside this folder.",
+                        e
+                    ));
+                }
+                // Mount point/junction across physical drives -> fall through to cross-volume copy
+            }
+        }
+    }
+
+    // 5. Cross-volume copy with disk space verification & rollback
+    emit_progress(5.0, "Calculating total file size...");
+
+    let mut total_files: usize = 0;
+    let mut total_size: u64 = 0;
+    for entry_res in WalkDir::new(old_path) {
+        let entry = entry_res.map_err(|e| format!("Failed to scan source directory: {}", e))?;
+        if entry.file_type().is_file() {
+            total_files += 1;
+            total_size += entry.metadata().map(|m| m.len()).unwrap_or(0);
+        }
+    }
+
+    let space_probe_dir = if new_path.exists() {
+        new_path.to_path_buf()
+    } else {
+        new_path
+            .parent()
+            .map(|p| p.to_path_buf())
+            .unwrap_or_else(|| new_path.to_path_buf())
+    };
+    let avail_gb = crate::services::steamcmd::get_available_disk_space(&space_probe_dir);
+    let required_gb = total_size as f64 / 1_073_741_824.0;
+    let safety_margin_gb = if total_size > 10_000_000 { 0.5 } else { 0.0 };
+    if avail_gb > 0.0 && required_gb + safety_margin_gb > avail_gb {
+        return Err(format!(
+            "Insufficient free disk space on destination drive ({:.2} GB free, {:.2} GB required).",
+            avail_gb, required_gb
+        ));
+    }
+
+    fs::create_dir_all(new_path)
+        .map_err(|e| format!("Failed to create destination directory: {}", e))?;
+
+    let cleanup_partial = |target: &Path, preserve_empty_root: bool| {
+        if preserve_empty_root {
+            if let Ok(entries) = fs::read_dir(target) {
+                for entry in entries.flatten() {
+                    let p = entry.path();
+                    if p.is_dir() {
+                        let _ = fs::remove_dir_all(p);
+                    } else {
+                        let _ = fs::remove_file(p);
+                    }
+                }
+            }
+        } else {
+            let _ = fs::remove_dir_all(target);
+        }
+    };
+
+    emit_progress(10.0, "Starting copy process...");
+
+    let mut copied_files: usize = 0;
+    let mut copied_size: u64 = 0;
+    let mut last_percent: f32 = 10.0;
+
+    for entry_res in WalkDir::new(old_path) {
+        let entry = match entry_res {
+            Ok(e) => e,
+            Err(e) => {
+                cleanup_partial(new_path, had_empty_target);
+                return Err(format!("Failed while reading source directory: {}", e));
+            }
+        };
+        let src_path = entry.path();
+        let relative_path = match src_path.strip_prefix(old_path) {
+            Ok(r) => r,
+            Err(e) => {
+                cleanup_partial(new_path, had_empty_target);
+                return Err(e.to_string());
+            }
+        };
+        let dst_path = new_path.join(relative_path);
+
+        if entry.file_type().is_symlink() {
+            if let Err(e) = copy_symlink_entry(src_path, &dst_path) {
+                cleanup_partial(new_path, had_empty_target);
+                return Err(e);
+            }
+        } else if entry.file_type().is_dir() {
+            if let Err(e) = fs::create_dir_all(&dst_path) {
+                cleanup_partial(new_path, had_empty_target);
+                return Err(format!("Failed to create dir {}: {}", dst_path.display(), e));
+            }
+        } else if entry.file_type().is_file() {
+            let size = entry.metadata().map(|m| m.len()).unwrap_or(0);
+            if let Err(e) = fs::copy(src_path, &dst_path) {
+                cleanup_partial(new_path, had_empty_target);
+                return Err(format!("Failed to copy file {}: {}", src_path.display(), e));
+            }
+
+            copied_files += 1;
+            copied_size += size;
+
+            let size_progress = if total_size > 0 {
+                (copied_size as f32 / total_size as f32) * 80.0
+            } else {
+                80.0
+            };
+            let current_percent = 10.0 + size_progress;
+
+            if current_percent - last_percent >= 1.0 || copied_files == total_files {
+                emit_progress(
+                    current_percent,
+                    &format!("Copied {} / {} files...", copied_files, total_files),
+                );
+                last_percent = current_percent;
+            }
+        }
+    }
+
+    emit_progress(92.0, "Updating database...");
+    if let Err(db_err) = on_commit_db() {
+        cleanup_partial(new_path, had_empty_target);
+        return Err(db_err);
+    }
+
+    emit_progress(96.0, "Cleaning up old files...");
+    fs::remove_dir_all(old_path).map_err(|e| {
+        format!(
+            "Copied files and updated database, but failed to delete old directory '{}': {}",
+            old_path.display(),
+            e
+        )
+    })?;
+
+    emit_progress(100.0, "Migration Complete!");
+    Ok(())
+}
+
+struct ActiveOperationLockGuard {
+    key: i64,
+}
+
+impl Drop for ActiveOperationLockGuard {
+    fn drop(&mut self) {
+        if let Ok(mut active) = crate::services::server_installer::ACTIVE_SERVER_UPDATES.lock() {
+            active.remove(&self.key);
+        }
+    }
 }
 
 #[tauri::command]
@@ -4757,191 +5630,206 @@ pub async fn move_server(
     new_install_path: String,
     is_ase: bool,
 ) -> Result<(), String> {
-    use std::fs;
-    use walkdir::WalkDir;
+    let op_key = if is_ase { -server_id.abs() } else { server_id };
+    {
+        let mut active = crate::services::server_installer::ACTIVE_SERVER_UPDATES
+            .lock()
+            .map_err(|e| format!("Failed to lock active operations: {}", e))?;
+        if active.contains(&op_key) {
+            return Err(
+                "Cannot move or rename a server while an update, install, or another move is in progress."
+                    .to_string(),
+            );
+        }
+        active.insert(op_key);
+    }
+    let _op_guard = ActiveOperationLockGuard { key: op_key };
 
-    // 1. Validate inputs and get server install path
-    let (old_path, new_path) = {
-        let db = state.db.lock().map_err(|e| e.to_string())?;
-        let conn = db.get_connection().map_err(|e| e.to_string())?;
-        
-        let table = if is_ase { "ase_servers" } else { "servers" };
+    // 1. Validate new path & query server record + live processes
+    let new_path = sanitize_target_server_path(&new_install_path)?;
 
-        let old_path_str: String = conn.query_row(
-            &format!("SELECT install_path FROM {} WHERE id = ?1", table),
-            [server_id],
-            |row| row.get(0),
-        ).map_err(|e| format!("Server not found: {}", e))?;
-        
+    let old_path = {
+        let (old_path_str, query_port, game_port, db_status): (String, i32, i32, String) = {
+            let db = state.db.lock().map_err(|e| e.to_string())?;
+            let conn = db.get_connection().map_err(|e| e.to_string())?;
+
+            if is_ase {
+                conn.query_row(
+                    "SELECT install_path, query_port, port, status FROM ase_servers WHERE id = ?1",
+                    [server_id],
+                    |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+                )
+                .map_err(|e| format!("Server not found: {}", e))?
+            } else {
+                conn.query_row(
+                    "SELECT install_path, query_port, game_port, status FROM servers WHERE id = ?1",
+                    [server_id],
+                    |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+                )
+                .map_err(|e| format!("Server not found: {}", e))?
+            }
+        };
+
+        if matches!(
+            db_status.as_str(),
+            "running" | "starting" | "restarting" | "updating"
+        ) {
+            return Err(
+                "Cannot move or rename a server while it is running, starting, or updating. Please stop it first."
+                    .to_string(),
+            );
+        }
+
+        if !is_ase && state.process_manager.is_server_running(server_id) {
+            return Err("Cannot move or rename a server while its process is still active. Please stop it first.".to_string());
+        }
+
+        let other_pids = state.process_manager.get_other_active_pids(op_key);
+        let running_pid = crate::services::process_manager::find_game_server_pid_by_install_path(
+            &old_path_str,
+            if is_ase { "ASE" } else { "ASA" },
+            None,
+            if query_port > 0 { Some(query_port as u16) } else { None },
+            if game_port > 0 { Some(game_port as u16) } else { None },
+            Some(&other_pids),
+        );
+        if running_pid.is_some() {
+            return Err(
+                "A live server process is still running from this folder. Please stop it first."
+                    .to_string(),
+            );
+        }
+
         let old_path = PathBuf::from(&old_path_str);
-        let mut new_path = PathBuf::from(&new_install_path);
-        
-        // Sanitize like import/create: prevent nested ShooterGame
-        if new_path.file_name() == Some(std::ffi::OsStr::new("ShooterGame")) {
-            if let Some(parent) = new_path.parent() {
-                new_path = parent.to_path_buf();
+        match classify_path_relation(&old_path, &new_path) {
+            PathMoveRelation::ExactSame => {
+                return Err("The new path is the same as the current path.".to_string());
             }
-        }
-        
-        if old_path == new_path {
-            return Err("The new path is exactly the same as the old path.".to_string());
-        }
-        
-        // Check if server is running by querying status
-        let status: String = conn.query_row(
-            &format!("SELECT status FROM {} WHERE id = ?1", table),
-            [server_id],
-            |row| row.get(0),
-        ).unwrap_or_else(|_| "stopped".to_string());
-        
-        if status == "running" || status == "starting" || status == "restarting" || status == "updating" {
-            return Err("Cannot move a server while it is running, starting, or updating. Please stop it first.".to_string());
+            PathMoveRelation::OverlappingSubdir => {
+                return Err(
+                    "Cannot move a server folder inside itself or an overlapping parent directory."
+                        .to_string(),
+                );
+            }
+            _ => {}
         }
 
-        (old_path, new_path)
-    };
-    
-    // Spawn task to prevent blocking the Tauri main thread, but await its completion
-    let handle = tokio::task::spawn_blocking(move || -> Result<(), String> {
-        let emit_progress = |progress: f32, status_msg: &str| {
-            let _ = app_handle.emit("server-move-progress", MoveProgressPayload {
-                server_id,
-                status: status_msg.to_string(),
-                progress,
-            });
-        };
-        
-        emit_progress(5.0, "Validating directories...");
-        
-        // 1. Relink check: If old_path does not exist on disk, but new_path exists
-        // (e.g. user manually renamed or moved the server folder in Windows Explorer)
-        if !old_path.exists() && new_path.exists() {
-            emit_progress(90.0, "Old folder not found, but destination exists. Re-linking server path...");
-            let state = app_handle.state::<AppState>();
-            if let Ok(db) = state.db.lock() {
-                if let Ok(conn) = db.get_connection() {
-                    let sanitized_str = new_path.to_string_lossy().to_string();
-                    let table_name = if is_ase { "ase_servers" } else { "servers" };
-                    let _ = conn.execute(&format!("UPDATE {} SET install_path = ?1 WHERE id = ?2", table_name), rusqlite::params![sanitized_str, server_id]);
-                }
-            }
-            emit_progress(100.0, "Server re-linked successfully!");
-            return Ok(());
-        }
-
-        // 2. Fast rename on same drive/volume:
-        // If old_path exists and new_path does not exist (or exists as an empty directory created by folder picker)
-        let is_empty_dir = if new_path.exists() && new_path.is_dir() {
-            fs::read_dir(&new_path).map(|mut it| it.next().is_none()).unwrap_or(false)
-        } else {
-            false
-        };
-
-        if !new_path.exists() || is_empty_dir {
-            if is_empty_dir {
-                let _ = fs::remove_dir(&new_path);
-            }
-            emit_progress(20.0, "Attempting instant rename on same drive...");
-            if fs::rename(&old_path, &new_path).is_ok() {
-                emit_progress(95.0, "Updating database...");
-                let state = app_handle.state::<AppState>();
-                if let Ok(db) = state.db.lock() {
-                    if let Ok(conn) = db.get_connection() {
-                        let sanitized_str = new_path.to_string_lossy().to_string();
-                        let table_name = if is_ase { "ase_servers" } else { "servers" };
-                        let _ = conn.execute(&format!("UPDATE {} SET install_path = ?1 WHERE id = ?2", table_name), rusqlite::params![sanitized_str, server_id]);
+        // Prevent two managed servers from claiming the exact same folder path
+        let target_cmp = normalize_path_for_compare(&new_path);
+        {
+            let db = state.db.lock().map_err(|e| format!("DB lock failed: {}", e))?;
+            let conn = db.get_connection().map_err(|e| e.to_string())?;
+            for tbl in ["servers", "ase_servers"] {
+                if let Ok(mut stmt) = conn.prepare(&format!("SELECT id, install_path FROM {}", tbl)) {
+                    if let Ok(rows) = stmt.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))) {
+                        for (other_id, other_path) in rows.flatten() {
+                            let same_row = (tbl == "ase_servers") == is_ase && other_id == server_id;
+                            if !same_row && normalize_path_for_compare(Path::new(&other_path)) == target_cmp {
+                                return Err("Another managed server is already configured at that destination path.".to_string());
+                            }
+                        }
                     }
                 }
-                emit_progress(100.0, "Folder renamed successfully!");
-                return Ok(());
             }
         }
 
-        emit_progress(5.0, "Calculating total file size...");
-        
-        // Ensure new path exists
-        fs::create_dir_all(&new_path).map_err(|e| format!("Failed to create destination directory: {}", e))?;
-        
-        // Count total items
-        let walker = WalkDir::new(&old_path).into_iter();
-        let mut total_files = 0;
-        let mut total_size = 0u64;
-        for entry in walker.filter_map(|e| e.ok()) {
-            if entry.file_type().is_file() {
-                total_files += 1;
-                total_size += entry.metadata().map(|m| m.len()).unwrap_or(0);
+        old_path
+    };
+
+    // 2. Stop OS directory/log watchers so ReadDirectoryChangesW doesn't lock the folder on Windows
+    if !is_ase {
+        state.file_watcher.stop_watching(server_id);
+    }
+    state.log_watcher.stop_watching(server_id);
+    tokio::time::sleep(std::time::Duration::from_millis(120)).await;
+
+    // 3. Execute move on blocking thread pool and restore/restart watchers cleanly
+    let app_handle_bg = app_handle.clone();
+    let old_path_bg = old_path.clone();
+    let new_path_bg = new_path.clone();
+
+    let handle = tokio::task::spawn_blocking(move || -> Result<(), String> {
+        let emit_progress = |progress: f32, status_msg: &str| {
+            let _ = app_handle_bg.emit(
+                "server-move-progress",
+                MoveProgressPayload {
+                    server_id,
+                    is_ase,
+                    status: status_msg.to_string(),
+                    progress,
+                    is_complete: progress >= 100.0,
+                    is_error: false,
+                },
+            );
+        };
+
+        let db_display_path = crate::services::server_installer::normalize_install_path_for_display(
+            &new_path_bg.to_string_lossy(),
+        );
+        let commit_app = app_handle_bg.clone();
+
+        let result = execute_folder_move_fs(&old_path_bg, &new_path_bg, &emit_progress, move || {
+            let st = commit_app.state::<AppState>();
+            let db = st
+                .db
+                .lock()
+                .map_err(|e| format!("Failed to lock database: {}", e))?;
+            let conn = db
+                .get_connection()
+                .map_err(|e| format!("Failed to get DB connection: {}", e))?;
+            let table_name = if is_ase { "ase_servers" } else { "servers" };
+            let updated = conn
+                .execute(
+                    &format!("UPDATE {} SET install_path = ?1 WHERE id = ?2", table_name),
+                    rusqlite::params![db_display_path, server_id],
+                )
+                .map_err(|e| format!("Failed to update server path in database: {}", e))?;
+            if updated == 0 {
+                return Err("Server record no longer exists in database.".to_string());
             }
+            Ok(())
+        });
+
+        if let Err(ref err) = result {
+            let _ = app_handle_bg.emit(
+                "server-move-progress",
+                MoveProgressPayload {
+                    server_id,
+                    is_ase,
+                    status: err.clone(),
+                    progress: 0.0,
+                    is_complete: true,
+                    is_error: true,
+                },
+            );
         }
-        
-        if total_files == 0 {
-            return Err("No files found in the source directory.".to_string());
-        }
-        
-        emit_progress(10.0, "Starting copy process...");
-        
-        // Copy files
-        let mut copied_files = 0;
-        let mut copied_size = 0u64;
-        let mut last_percent = 0.0;
-        
-        let walker = WalkDir::new(&old_path).into_iter();
-        for entry in walker.filter_map(|e| e.ok()) {
-            let src_path = entry.path();
-            let relative_path = src_path.strip_prefix(&old_path).map_err(|e| e.to_string())?;
-            let dst_path = new_path.join(relative_path);
-            
-            if entry.file_type().is_dir() {
-                fs::create_dir_all(&dst_path).map_err(|e| format!("Failed to create dir {}: {}", dst_path.display(), e))?;
-            } else if entry.file_type().is_file() {
-                let size = entry.metadata().map(|m| m.len()).unwrap_or(0);
-                if let Err(e) = fs::copy(&src_path, &dst_path) {
-                    return Err(format!("Failed to copy file {}: {}", src_path.display(), e));
-                }
-                
-                copied_files += 1;
-                copied_size += size;
-                
-                // Calculate progress (10% to 90%)
-                let size_progress = if total_size > 0 {
-                    (copied_size as f32 / total_size as f32) * 80.0
-                } else {
-                    80.0
-                };
-                let current_percent = 10.0 + size_progress;
-                
-                if current_percent - last_percent >= 1.0 { // Emit every 1%
-                    emit_progress(current_percent, &format!("Copied {} / {} files...", copied_files, total_files));
-                    last_percent = current_percent;
-                }
-            }
-        }
-        
-        emit_progress(90.0, "Verifying and cleaning up old files...");
-        
-        // Cleanup old directory
-        fs::remove_dir_all(&old_path).map_err(|e| format!("Successfully copied, but failed to delete old directory: {}", e))?;
-        
-        emit_progress(95.0, "Updating database...");
-        
-        // Update database
-        let state = app_handle.state::<AppState>();
-        if let Ok(db) = state.db.lock() {
-            if let Ok(conn) = db.get_connection() {
-                let sanitized_str = new_path.to_string_lossy().to_string();
-                let table_name = if is_ase { "ase_servers" } else { "servers" };
-                let _ = conn.execute(&format!("UPDATE {} SET install_path = ?1 WHERE id = ?2", table_name), rusqlite::params![sanitized_str, server_id]);
-            }
-        }
-        
-        emit_progress(100.0, "Migration Complete!");
-        
-        Ok(())
+
+        result
     });
-    
+
     match handle.await {
-        Ok(Ok(_)) => Ok(()),
-        Ok(Err(e)) => Err(e),
-        Err(e) => Err(format!("Task failed: {}", e))
+        Ok(Ok(())) => {
+            if !is_ase && new_path.exists() {
+                let _ = state.file_watcher.start_watching(server_id, new_path);
+            }
+            let _ = app_handle.emit(
+                "server-config-synced",
+                serde_json::json!({ "server_id": server_id }),
+            );
+            Ok(())
+        }
+        Ok(Err(e)) => {
+            if !is_ase && old_path.exists() {
+                let _ = state.file_watcher.start_watching(server_id, old_path);
+            }
+            Err(e)
+        }
+        Err(e) => {
+            if !is_ase && old_path.exists() {
+                let _ = state.file_watcher.start_watching(server_id, old_path);
+            }
+            Err(format!("Task failed: {}", e))
+        }
     }
 }
 
@@ -5440,7 +6328,7 @@ pub async fn diagnose_server_crash(
 
     let known_map_mods_ref = [
         ("893657", "Svartalfheim (Free)"),
-        ("927084", "Svartalfheim (Alt)"),
+        ("928623", "Svartalfheim"),
         ("962796", "Svartalfheim (Premium)"),
         ("945244", "Forglar (Free)"),
         ("952876", "Forglar (Premium)"),
@@ -5767,7 +6655,7 @@ pub async fn repair_and_recover_server(
                 let is_official = crate::services::config_generator::is_official_map(&map_name);
 
                 let standalone_map_mods = [
-                    "893657", "927084", "962796", "945244", "952876", "965379", "940428",
+                    "893657", "928623", "962796", "945244", "952876", "965379", "940428",
                     "939532", "935639", "935048", "932906", "1376189", "949666", "1016843", "944358", "965905"
                 ];
 
@@ -5861,6 +6749,189 @@ pub async fn repair_and_recover_server(
     }
 
     Ok("Server recovery pipeline completed successfully.".to_string())
+}
+
+#[tauri::command]
+pub async fn get_official_maps(
+    state: State<'_, AppState>,
+) -> Result<Vec<crate::services::official_maps::OfficialMapRecord>, String> {
+    let db = state
+        .db
+        .lock()
+        .map_err(|e| format!("Failed to lock database: {}", e))?;
+    Ok(crate::services::official_maps::refresh_dynamic_cache_from_db(&db))
+}
+
+#[tauri::command]
+pub async fn sync_official_maps(
+    app_handle: tauri::AppHandle,
+    force: Option<bool>,
+) -> Result<crate::services::official_maps::OfficialMapSyncResult, String> {
+    crate::services::official_maps::sync_official_maps_internal(&app_handle, force.unwrap_or(true)).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::Cell;
+
+    struct TempDirGuard(PathBuf);
+    impl Drop for TempDirGuard {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn make_temp_root(suffix: &str) -> TempDirGuard {
+        let path = std::env::temp_dir().join(format!(
+            "ark_asm_move_test_{}_{}_{}",
+            suffix,
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        let _ = std::fs::remove_dir_all(&path);
+        std::fs::create_dir_all(&path).expect("create temp test dir");
+        TempDirGuard(path)
+    }
+
+    #[test]
+    fn test_validate_server_folder_name() {
+        assert!(validate_server_folder_name("TheIsland").is_ok());
+        assert!(validate_server_folder_name("server_1-pve").is_ok());
+        assert!(validate_server_folder_name("").is_err());
+        assert!(validate_server_folder_name("..").is_err());
+        assert!(validate_server_folder_name("server1.").is_err());
+        assert!(validate_server_folder_name("bad:name").is_err());
+        assert!(validate_server_folder_name("CON").is_err());
+        assert!(validate_server_folder_name("nul.txt").is_err());
+    }
+
+    #[test]
+    fn test_classify_path_relation_cases() {
+        assert_eq!(
+            classify_path_relation(Path::new(r"E:\Servers\server1"), Path::new(r"E:\Servers\server1")),
+            PathMoveRelation::ExactSame
+        );
+        if cfg!(target_os = "windows") {
+            assert_eq!(
+                classify_path_relation(Path::new(r"E:\Servers\server1"), Path::new(r"E:\Servers\Server1")),
+                PathMoveRelation::CaseOnlyRename
+            );
+            assert_eq!(
+                classify_path_relation(Path::new(r"E:\Servers\server1"), Path::new(r"D:\Servers\server1")),
+                PathMoveRelation::CrossVolume
+            );
+        }
+        assert_eq!(
+            classify_path_relation(Path::new(r"E:\Servers\server1"), Path::new(r"E:\Servers\server1\sub")),
+            PathMoveRelation::OverlappingSubdir
+        );
+        assert_eq!(
+            classify_path_relation(Path::new(r"E:\Servers\server1"), Path::new(r"E:\Servers\TheIsland")),
+            PathMoveRelation::SameVolume
+        );
+    }
+
+    #[test]
+    fn test_execute_folder_move_preserves_files_across_rename_and_case_rename() {
+        let root = make_temp_root("rename");
+        let old_dir = root.0.join("server1");
+        std::fs::create_dir_all(old_dir.join("ShooterGame/Saved")).unwrap();
+        std::fs::write(old_dir.join("ShooterGame/Saved/world.ark"), b"save-bytes").unwrap();
+
+        let renamed_dir = root.0.join("the_island");
+        let committed = Cell::new(false);
+        execute_folder_move_fs(
+            &old_dir,
+            &renamed_dir,
+            &|_, _| {},
+            || {
+                committed.set(true);
+                Ok(())
+            },
+        )
+        .expect("in-place rename should succeed");
+        assert!(committed.get());
+        assert!(!old_dir.exists());
+        assert_eq!(
+            std::fs::read(renamed_dir.join("ShooterGame/Saved/world.ark")).unwrap(),
+            b"save-bytes"
+        );
+
+        // Now verify case-only rename on Windows does not wipe files!
+        let case_dir = root.0.join("The_Island");
+        execute_folder_move_fs(
+            &renamed_dir,
+            &case_dir,
+            &|_, _| {},
+            || Ok(()),
+        )
+        .expect("case-only rename should succeed cleanly without data loss");
+        assert_eq!(
+            std::fs::read(case_dir.join("ShooterGame/Saved/world.ark")).unwrap(),
+            b"save-bytes"
+        );
+    }
+
+    #[test]
+    fn test_execute_folder_move_rejects_populated_target_and_subdir() {
+        let root = make_temp_root("conflicts");
+        let src_dir = root.0.join("server1");
+        let populated_dst = root.0.join("existing_server");
+        std::fs::create_dir_all(&src_dir).unwrap();
+        std::fs::create_dir_all(&populated_dst).unwrap();
+        std::fs::write(src_dir.join("a.txt"), b"src").unwrap();
+        std::fs::write(populated_dst.join("b.txt"), b"other").unwrap();
+
+        let err_populated = execute_folder_move_fs(&src_dir, &populated_dst, &|_, _| {}, || Ok(()))
+            .expect_err("must reject populated non-empty destination");
+        assert!(err_populated.contains("not empty"));
+        assert!(src_dir.join("a.txt").exists());
+        assert!(populated_dst.join("b.txt").exists());
+
+        let sub_dst = src_dir.join("nested");
+        let err_sub = execute_folder_move_fs(&src_dir, &sub_dst, &|_, _| {}, || Ok(()))
+            .expect_err("must reject moving folder inside itself");
+        assert!(err_sub.contains("inside"));
+    }
+
+    #[test]
+    fn test_execute_folder_move_handles_empty_directory() {
+        let root = make_temp_root("empty");
+        let src_dir = root.0.join("empty_src");
+        let dst_dir = root.0.join("empty_dst");
+        std::fs::create_dir_all(src_dir.join("EmptySub")).unwrap();
+
+        execute_folder_move_fs(&src_dir, &dst_dir, &|_, _| {}, || Ok(()))
+            .expect("empty directory move should succeed");
+        assert!(!src_dir.exists());
+        assert!(dst_dir.join("EmptySub").is_dir());
+    }
+
+    #[test]
+    fn test_detect_steam_client_install_blocks_client_allows_server() {
+        let root = make_temp_root("client_detect");
+
+        // 1. ASA Steam client folder (`ArkAscended.exe` present, no server exe)
+        let asa_client = root.0.join("steamapps/common/ARK Survival Ascended");
+        std::fs::create_dir_all(asa_client.join("ShooterGame/Binaries/Win64")).unwrap();
+        std::fs::write(asa_client.join("ShooterGame/Binaries/Win64/ArkAscended.exe"), b"client").unwrap();
+        let detected_asa = detect_steam_client_install(&asa_client).expect("must detect ASA Steam client");
+        assert_eq!(detected_asa.app_id, "2399830");
+
+        // 2. ASE Steam client folder (`ShooterGame.exe` present, no server exe)
+        let ase_client = root.0.join("steamapps/common/ARK");
+        std::fs::create_dir_all(ase_client.join("ShooterGame/Binaries/Win64")).unwrap();
+        std::fs::write(ase_client.join("ShooterGame/Binaries/Win64/ShooterGame.exe"), b"client").unwrap();
+        let detected_ase = detect_steam_client_install(&ase_client).expect("must detect ASE Steam client");
+        assert_eq!(detected_ase.app_id, "346110");
+
+        // 3. Genuine ASA dedicated server folder (`ArkAscendedServer.exe` present)
+        let dedicated = root.0.join("Servers/MyASA");
+        std::fs::create_dir_all(dedicated.join("ShooterGame/Binaries/Win64")).unwrap();
+        std::fs::write(dedicated.join("ShooterGame/Binaries/Win64/ArkAscendedServer.exe"), b"server").unwrap();
+        assert!(detect_steam_client_install(&dedicated).is_none());
+    }
 }
 
 

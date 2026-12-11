@@ -812,11 +812,25 @@ pub fn run(safe_mode: bool) -> tauri::Result<()> {
                 }
             });
 
+            // Warm official map cache from SQLite & run background Steam DLC official map sync
+            if let Some(state) = app.try_state::<AppState>() {
+                if let Ok(db) = state.db.lock() {
+                    services::official_maps::refresh_dynamic_cache_from_db(&db);
+                }
+            }
+            let app_handle_maps = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                if let Err(e) = services::official_maps::sync_official_maps_internal(&app_handle_maps, false).await {
+                    eprintln!("⚠️ [OfficialMaps] Background sync skipped/failed: {}", e);
+                }
+            });
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             // System commands
             commands::system::get_system_info,
+            commands::system::get_install_system_specs,
             commands::system::check_app_update,
             commands::system::install_app_update,
             commands::system::select_folder,
@@ -880,6 +894,8 @@ pub fn run(safe_mode: bool) -> tauri::Result<()> {
             commands::server::set_update_on_start,
             commands::server::get_server_update_settings,
             commands::server::get_all_servers_update_settings,
+            commands::server::get_official_maps,
+            commands::server::sync_official_maps,
             commands::import::import_non_dedicated_save, // <-- New Command
             // Mod commands
             commands::mods::search_mods,

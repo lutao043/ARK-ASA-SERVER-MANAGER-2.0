@@ -548,7 +548,7 @@
       "serverVersion": "Local Server Version",
       "updateAvailable": "New version available on Steam!",
       "updateRequired": "New update available! Click to install.",
-      "move": "Move Server"
+      "move": "Move / Rename Folder"
     },
     "emptyState": {
       "title": "No Servers Installed",
@@ -599,30 +599,38 @@
       "emptyName": "Server name cannot be empty."
     },
     "move": {
-      "mustBeStopped": "Server must be stopped before moving.",
-      "selectFolder": "Select New Server Directory",
-      "failed": "Failed to prepare move server.",
+      "mustBeStopped": "Server must be stopped before moving or changing folder.",
+      "selectFolder": "Select Base Directory",
+      "failed": "Failed to move server.",
       "startedBulk": "Moving {{count}} servers...",
       "movingServer": "Moving {{name}}...",
       "bulkFailedOne": "Failed to move a server.",
       "bulkSuccess": "Successfully moved {{count}} servers!",
-      "started": "Moving server...",
-      "success": "Server moved successfully!",
+      "started": "Moving / renaming server folder...",
+      "success": "Server folder updated successfully!",
       "bulkMustBeStopped": "All selected servers must be stopped before moving.",
       "bulkTitle": "Move selected servers to a new directory",
       "dialogTitleBulk": "Move Multiple Servers",
-      "dialogTitle": "Move Server",
-      "dialogDescBulk": "Are you sure you want to move {{count}} servers to the new location?",
-      "dialogDesc": "Are you sure you want to move {{name}} to the new location?",
-      "warningTitle": "Time-consuming operation",
-      "warningDesc": "Depending on the size of the save data and server files, this operation may take several minutes. Please do not close the application during this process.",
-      "confirmMove": "Confirm Move",
+      "dialogTitle": "Move / Rename Server Folder",
+      "dialogDescBulk": "Choose a base directory to relocate {{count}} selected servers. Each server keeps its own folder name.",
+      "dialogDesc": "Rename the server folder or choose a new base directory for \"{{name}}\".",
+      "warningTitle": "Safe Migration",
+      "warningDesc": "Renaming on the same drive is instant. Across different drives, files will be copied safely. Please ensure the server remains stopped during this process.",
+      "confirmMove": "Confirm Move / Rename",
       "storageMigration": "STORAGE MIGRATION",
-      "targetFolderName": "Folder Name",
+      "targetFolderName": "Server Folder Name",
       "currentLocation": "Current Folder Path",
       "newLocation": "New Path Preview",
       "destinationDirectory": "Destination Directory",
-      "folderNamePlaceholder": "e.g. server1, TheIsland..."
+      "folderNamePlaceholder": "e.g. server1, TheIsland...",
+      "baseDirectory": "Base Directory",
+      "baseRequired": "Base directory cannot be empty.",
+      "bulkPreview": "Target Paths",
+      "unchangedHint": "Destination matches current path — edit the folder name or base directory.",
+      "caseRenameHint": "Instant case-only rename on same drive",
+      "instantRenameHint": "Instant move / rename on same drive (no file copying)",
+      "crossDriveHint": "Cross-drive copy & verify move (requires free space on target drive)",
+      "bulkDuplicateFolder": "Multiple selected servers share the folder name \"{{folder}}\". Rename one individually first."
     },
     "conflicts": {
       "hardTitle": "Critical Port Conflict",
@@ -743,12 +751,12 @@
       "editRawIni": "Edit Raw INI Files",
       "syncFromIni": "Sync from INI / Beacon",
       "fileManager": "File Manager",
-      "moveServer": "Move Server",
+      "moveServer": "Move / Rename Folder",
       "cloneServer": "Clone Server",
       "exportTemplate": "Export as Template",
       "clearModCache": "Clear Mod Cache",
       "deleteServer": "Delete Server",
-      "movingServer": "Moving Server...",
+      "movingServer": "Moving / Renaming Folder...",
       "launchOptions": "Launch Options",
       "launchActiveMods": "Launch with active mods",
       "cleanBootNoMods": "Clean boot without mods",
@@ -903,7 +911,8 @@
       "tamingConflict": "Taming is disabled, but Taming Speed Multiplier is > 1.0 (multiplier will have no effect).",
       "friendlyFireConflict": "PvE Friendly Fire is disabled, but Multiplier is modified (multiplier will have no effect).",
       "xpWarning": "Extreme XP Multiplier detected (> 50x). This may cause instability or rapid progression loops.",
-      "pveOfflinePvpConflict": "PvE Mode is enabled alongside Prevent Offline PvP. Offline PvP protection is redundant in PvE mode — consider disabling it to avoid confusion."
+      "pveOfflinePvpConflict": "PvE Mode is enabled alongside Prevent Offline PvP. Offline PvP protection is redundant in PvE mode — consider disabling it to avoid confusion.",
+      "maxDifficultyConflict": "MaxDifficulty is enabled (caps wild dino max level at 150 / difficulty 5.0), overriding OverrideOfficialDifficulty ({{value}}). Disable MaxDifficulty to apply custom max wild dino levels."
     },
     "emptyState": {
       "title": "No settings found",
@@ -4386,7 +4395,9 @@
           "content": "Save your settings. Some routers may require a restart for changes to take effect.",
           "verify": "After saving, use the Port Status Checker above to verify!"
         }
-      }
+      },
+      "samePcTitle": "Hosting & Playing on the Same PC?",
+      "samePcDesc": "Many consumer routers do not support NAT loopback for your own public IP. To join your own server on the same machine, open the ARK in-game console (~) on the main menu and run open 127.0.0.1:7777 (use your server Game Port). Make sure Windows Firewall allows inbound UDP/TCP traffic for the server binary, and plan for 32 GB+ RAM and separate server files (AppID 2430930, ~60+ GB) if running both game + server together."
     },
     "autoSave": "Auto Save",
     "autoSaving": "Auto-saving…",
@@ -5130,7 +5141,11 @@
         "temptressLagoon": "Temptress Lagoon",
         "reverence": "Reverence",
         "crystalIsles": "Crystal Isles",
-        "lostIsland": "Lost Island"
+        "lostIsland": "Lost Island",
+        "theVolcano": "The Volcano",
+        "nyrandil": "Nyrandil",
+        "bjarnheim": "Bjarnheim",
+        "dragontopia": "Dragontopia"
       },
       "mapDescriptions": {
         "original": "The original ARK experience",
@@ -5189,7 +5204,7 @@
       "serverDetailsDesc": "Give your server a name and location",
       "minimize": "Minimize to Background",
       "minimizeBtn": "Minimize",
-      "dlcMaps": "DLC Expansions",
+      "dlcMaps": "Official DLC Expansions",
       "moddedMaps": "Modded Expansion Maps",
       "moddedMapSuccess": "✓ Launch configuration will be set automatically",
       "upcomingMaps": "Coming Soon",
@@ -5269,7 +5284,21 @@
         "disk": "Ensure at least 60 GB of free disk space",
         "internet": "Verify stable internet connection",
         "path": "Avoid special characters or spaces in install path"
-      }
+      },
+      "folderName": "Server Folder Name",
+      "syncFromProfile": "Sync with profile name",
+      "syncOfficialMaps": "Sync Official Maps",
+      "syncOfficialMapsTooltip": "Check Steam for newly released official ASA maps and real artwork",
+      "syncingMaps": "Syncing...",
+      "syncShort": "Sync",
+      "badgeNew": "NEW",
+      "systemReadiness": "System & Same-PC Readiness",
+      "systemMemory": "System RAM (Total / Free)",
+      "targetDriveFree": "Target Drive Free Space",
+      "ramBelow16Warning": "Less than 16 GB RAM detected. An ASA dedicated server needs 16 GB+ on a standalone host (32 GB+ to also play the game on this PC).",
+      "ramSamePcWarning": "Same-PC host + play notice: 32 GB+ RAM is recommended to run both the ASA dedicated server and game client smoothly at the same time.",
+      "diskBelow65Warning": "Target drive has less than 65 GB free. Dedicated server files need ~60+ GB plus world saves and updates.",
+      "clientReuseNote": "Steam game client files (AppID 2399830) cannot directly run as the dedicated server. After installing here, you can migrate an existing Singleplayer / Non-Dedicated world via Import Save."
     },
     "importServer": {
       "title": "Import Existing Server",
@@ -5314,7 +5343,8 @@
       "players": "Players",
       "queryPort": "Query Port",
       "rconPort": "RCON Port",
-      "serverType": "Server Type"
+      "serverType": "Server Type",
+      "clientFolderDetected": "Steam Game Client Folder Detected (Cannot Import Directly)"
     },
     "importSave": {
       "title": "Import Singleplayer Save",
@@ -5602,7 +5632,8 @@
       "pt": "Portuguese (Português)",
       "ru": "Russian (Русский)",
       "tr": "Turkish (Türkçe)",
-      "zh": "Chinese (中文)"
+      "zh": "Chinese (中文)",
+      "km": "Khmer (ភាសាខ្មែរ)"
     },
     "pluginVersion": "Plugin Version: {{version}}",
     "providers": {
@@ -8485,7 +8516,11 @@
     "showPassword": "Show password",
     "standalone": "Standalone",
     "storagePaths": "Storage & File Paths",
-    "viewAdminGuide": "View In-Game Admin & Cheats Guide"
+    "viewAdminGuide": "View In-Game Admin & Cheats Guide",
+    "samePcCommand": "Same-PC Connect Command",
+    "samePcDesc": "If your public IP fails due to router NAT loopback, open the ARK console (~) on the main menu and run open 127.0.0.1:{{port}} (ASA needs ~32 GB+ RAM for server + game).",
+    "samePcTitle": "Playing on the same PC?",
+    "copySamePcCommand": "Copy open 127.0.0.1:{{port}}"
   },
   "serverSelect": {
     "placeholder": "Select Server"
@@ -10597,7 +10632,7 @@
       "selectMapDesc": "Choose the world for your server",
       "serverIdentity": "Server Identity",
       "serverIdentityDesc": "Name your server and choose where to install it",
-      "serverName": "Server Name",
+      "serverName": "Server Profile Name",
       "serverVersion": "Server Version",
       "serverVersionDesc": "Select which game branch to install via SteamCMD",
       "sessionName": "Session Name",
@@ -10623,7 +10658,8 @@
       "toggleConsole": "Toggle Console",
       "toggleTimestamps": "Toggle Timestamps",
       "waitingOutput": "Waiting for SteamCMD output...",
-      "sessionNamePlaceholder": "My ASE Server"
+      "sessionNamePlaceholder": "My ASE Server",
+      "baseDir": "Base Directory"
     },
     "levelGenerator": {
       "applyDinoRamp": "Apply Dino XP Ramp",

@@ -43,8 +43,26 @@ export type {
 // System Commands
 // ============================================================================
 
+export interface SystemHardwareSpecs {
+    osName: string;
+    osVersion: string;
+    cpuBrand: string;
+    cpuCores: number;
+    ramTotalGb: number;
+    ramFreeGb: number;
+    activeAdapter: string;
+    macAddress: string;
+    localIp: string;
+    destinationFreeGb: number;
+    destinationTotalGb: number;
+}
+
 export async function getSystemInfo(): Promise<SystemInfo> {
     return await invoke('get_system_info');
+}
+
+export async function getInstallSystemSpecs(installPath: string): Promise<SystemHardwareSpecs> {
+    return await invoke('get_install_system_specs', { installPath });
 }
 
 export async function selectFolder(title: string): Promise<string | null> {
@@ -273,6 +291,9 @@ export interface ImportPreview {
     tribeCount: number;
     saveFileSize: number;
     saveLastModified: string | null;
+    // Steam game client folder guard
+    isGameClientInstall?: boolean;
+    clientInstallMessage?: string | null;
 }
 
 export async function previewImportSettings(installPath: string, serverType: 'ASA' | 'ASE'): Promise<ImportPreview> {
@@ -684,8 +705,8 @@ export async function readConfig(serverId: number, configType: string): Promise<
     return await invoke('read_config', { serverId, configType });
 }
 
-export async function saveConfig(serverId: number, configType: string, content: string): Promise<void> {
-    return await invoke('save_config', { serverId, configType, content });
+export async function saveConfig(serverId: number, configType: string, content: string, overwrite: boolean = false): Promise<void> {
+    return await invoke('save_config', { serverId, configType, content, overwrite });
 }
 
 // ============================================================================
@@ -1546,5 +1567,17 @@ export async function repairAndRecoverServer(
 ): Promise<string> {
     return await invoke('repair_and_recover_server', { serverId, options });
 }
+
+// Official Maps Auto-Sync Commands
+export async function getOfficialMaps(): Promise<import('../data/officialMapsMerge').OfficialMapRecord[]> {
+    return await invoke('get_official_maps');
+}
+
+export async function syncOfficialMaps(
+    force = true
+): Promise<import('../data/officialMapsMerge').OfficialMapSyncResult> {
+    return await invoke('sync_official_maps', { force });
+}
+
 
 

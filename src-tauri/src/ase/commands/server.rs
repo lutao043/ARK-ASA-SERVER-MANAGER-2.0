@@ -1,6 +1,6 @@
 use crate::ase::models::AseServer;
 use crate::AppState;
-use tauri::{AppHandle, State, Emitter};
+use tauri::{AppHandle, Emitter, Manager, State};
 use std::path::PathBuf;
 use crate::ase::services::launcher::AseLauncher;
 
@@ -231,15 +231,48 @@ pub async fn install_ase_server(
 pub async fn update_ase_server_install(
     app_handle: AppHandle,
     server_id: i64,
-    state: State<'_, AppState>,
+    _state: State<'_, AppState>,
 ) -> Result<(), String> {
+    perform_ase_server_update(app_handle, server_id).await
+}
+
+/// Shared ASE server updater used by both manual ASE updates and scheduler tasks.
+/// Uses negative IDs in `ACTIVE_SERVER_UPDATES` to namespace ASE IDs from ASA server IDs.
+pub(crate) async fn perform_ase_server_update(
+    app_handle: AppHandle,
+    server_id: i64,
+) -> Result<(), String> {
+    let state = app_handle.state::<AppState>();
+    let ase_guard_key = -server_id.abs();
+
+    {
+        let mut active = crate::services::server_installer::ACTIVE_SERVER_UPDATES
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        if !active.insert(ase_guard_key) {
+            return Err(format!("Update already in progress for ASE server {}.", server_id));
+        }
+    }
+
+    struct AseUpdateGuard(i64);
+    impl Drop for AseUpdateGuard {
+        fn drop(&mut self) {
+            if let Ok(mut active) = crate::services::server_installer::ACTIVE_SERVER_UPDATES.lock() {
+                active.remove(&self.0);
+            }
+        }
+    }
+    let _ase_guard = AseUpdateGuard(ase_guard_key);
+
     let srv = {
         let db = state.db.lock().map_err(|e| e.to_string())?;
         let conn = db.get_connection().map_err(|e| e.to_string())?;
         conn.query_row(
             &format!("SELECT {} FROM ase_servers WHERE id = ?1", SELECT_COLS),
-            [server_id], |row| AseLauncher::read_server_row(row),
-        ).map_err(|e| e.to_string())?
+            [server_id],
+            |row| AseLauncher::read_server_row(row),
+        )
+        .map_err(|e| e.to_string())?
     };
 
     {
@@ -248,38 +281,66 @@ pub async fn update_ase_server_install(
         conn.execute(
             "UPDATE ase_servers SET status = 'updating' WHERE id = ?1",
             [server_id],
-        ).map_err(|e| e.to_string())?;
+        )
+        .map_err(|e| e.to_string())?;
     }
 
-    let _ = app_handle.emit("server-status-change", serde_json::json!({ "server_id": server_id, "status": "updating" }));
+    let _ = app_handle.emit(
+        "server-status-change",
+        serde_json::json!({ "server_id": server_id, "status": "updating" }),
+    );
+    crate::services::server_installer::emit_install_step(
+        &app_handle,
+        &srv.install_path,
+        "preparing",
+        5.0,
+        "Preparing ASE SteamCMD update...",
+        Some("info"),
+    );
 
     let install_dir = PathBuf::from(&srv.install_path);
-    let installer = crate::services::server_installer::ServerInstaller::new(app_handle.clone(), srv.install_path.clone());
-    
+    let installer = crate::services::server_installer::ServerInstaller::new(
+        app_handle.clone(),
+        srv.install_path.clone(),
+    );
+
     let branch_opt = if srv.branch.is_empty() || srv.branch == "default" {
         None
     } else {
         Some(srv.branch.clone())
     };
 
-    match installer.install_server_ext(&install_dir, "ASE", branch_opt, true).await {
+    let normalized_path =
+        crate::services::server_installer::normalize_install_path_for_display(&srv.install_path);
+
+    match installer
+        .install_server_ext(&install_dir, "ASE", branch_opt, true)
+        .await
+    {
         Ok(_) => {
             let db = state.db.lock().map_err(|e| e.to_string())?;
             let conn = db.get_connection().map_err(|e| e.to_string())?;
             conn.execute(
                 "UPDATE ase_servers SET status = 'stopped' WHERE id = ?1",
                 [server_id],
-            ).map_err(|e| e.to_string())?;
-            let _ = app_handle.emit("server-status-change", serde_json::json!({ "server_id": server_id, "status": "stopped" }));
-            
-            let _ = app_handle.emit("install-progress", crate::services::server_installer::InstallProgress {
-                install_path: srv.install_path.clone(),
-                stage: "complete".to_string(),
-                progress: 100.0,
-                message: "Server files updated successfully!".to_string(),
-                is_complete: true,
-                is_error: false,
-            });
+            )
+            .map_err(|e| e.to_string())?;
+            let _ = app_handle.emit(
+                "server-status-change",
+                serde_json::json!({ "server_id": server_id, "status": "stopped" }),
+            );
+
+            let _ = app_handle.emit(
+                "install-progress",
+                crate::services::server_installer::InstallProgress {
+                    install_path: normalized_path,
+                    stage: "complete".to_string(),
+                    progress: 100.0,
+                    message: "Server files updated successfully!".to_string(),
+                    is_complete: true,
+                    is_error: false,
+                },
+            );
             Ok(())
         }
         Err(e) => {
@@ -288,17 +349,24 @@ pub async fn update_ase_server_install(
             conn.execute(
                 "UPDATE ase_servers SET status = 'stopped' WHERE id = ?1",
                 [server_id],
-            ).map_err(|e| e.to_string())?;
-            let _ = app_handle.emit("server-status-change", serde_json::json!({ "server_id": server_id, "status": "stopped" }));
-            
-            let _ = app_handle.emit("install-progress", crate::services::server_installer::InstallProgress {
-                install_path: srv.install_path.clone(),
-                stage: "error".to_string(),
-                progress: 0.0,
-                message: e.clone(),
-                is_complete: false,
-                is_error: true,
-            });
+            )
+            .map_err(|e| e.to_string())?;
+            let _ = app_handle.emit(
+                "server-status-change",
+                serde_json::json!({ "server_id": server_id, "status": "stopped" }),
+            );
+
+            let _ = app_handle.emit(
+                "install-progress",
+                crate::services::server_installer::InstallProgress {
+                    install_path: normalized_path,
+                    stage: "error".to_string(),
+                    progress: 0.0,
+                    message: e.clone(),
+                    is_complete: false,
+                    is_error: true,
+                },
+            );
             Err(e)
         }
     }
@@ -417,14 +485,24 @@ pub async fn reset_ase_server(
 
 #[tauri::command]
 pub async fn import_ase_server(
-    install_path: String,
+    mut install_path: String,
     name: String,
     overrides: Option<crate::commands::server::ImportPreview>,
     state: State<'_, AppState>,
 ) -> Result<AseServer, String> {
     println!("📥 [ASE] Importing server from: {}", install_path);
 
-    let path = PathBuf::from(&install_path);
+    let mut path = PathBuf::from(&install_path);
+    if path.file_name() == Some(std::ffi::OsStr::new("ShooterGame")) {
+        if let Some(parent) = path.parent() {
+            path = parent.to_path_buf();
+            install_path = path.to_string_lossy().to_string();
+        }
+    }
+
+    if let Some(client_info) = crate::commands::server::detect_steam_client_install(&path) {
+        return Err(client_info.reason);
+    }
 
     let exe_path = path
         .join("ShooterGame")
@@ -692,9 +770,44 @@ pub async fn clone_ase_server(
         .map_err(|e| format!("Source ASE server not found: {}", e))?
     };
 
-    let new_name = {
+    let source_path = PathBuf::from(&install_path);
+    let base_folder = source_path
+        .file_name()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .to_string();
+    let parent_dir = source_path.parent().unwrap_or(&source_path);
+
+    let (new_name, new_install_path, new_port, new_query_port, new_rcon_port) = {
         let db = state.db.lock().map_err(|e| e.to_string())?;
         let conn = db.get_connection().map_err(|e| e.to_string())?;
+
+        let mut existing_paths: std::collections::HashSet<String> = std::collections::HashSet::new();
+        let mut used_ports: std::collections::HashSet<u16> = std::collections::HashSet::new();
+        if let Ok(mut stmt) = conn.prepare("SELECT install_path, port, query_port, rcon_port FROM ase_servers") {
+            if let Ok(mut rows) = stmt.query([]) {
+                while let Ok(Some(row)) = rows.next() {
+                    if let Ok(p) = row.get::<_, String>(0) {
+                        existing_paths.insert(p.replace('\\', "/").trim_end_matches('/').to_lowercase());
+                    }
+                    if let Ok(gp) = row.get::<_, u16>(1) { if gp > 0 { used_ports.insert(gp); } }
+                    if let Ok(qp) = row.get::<_, u16>(2) { if qp > 0 { used_ports.insert(qp); } }
+                    if let Ok(rp) = row.get::<_, u16>(3) { if rp > 0 { used_ports.insert(rp); } }
+                }
+            }
+        }
+        if let Ok(mut stmt) = conn.prepare("SELECT install_path, game_port, query_port, rcon_port FROM servers") {
+            if let Ok(mut rows) = stmt.query([]) {
+                while let Ok(Some(row)) = rows.next() {
+                    if let Ok(p) = row.get::<_, String>(0) {
+                        existing_paths.insert(p.replace('\\', "/").trim_end_matches('/').to_lowercase());
+                    }
+                    if let Ok(gp) = row.get::<_, u16>(1) { if gp > 0 { used_ports.insert(gp); } }
+                    if let Ok(qp) = row.get::<_, u16>(2) { if qp > 0 { used_ports.insert(qp); } }
+                    if let Ok(rp) = row.get::<_, u16>(3) { if rp > 0 { used_ports.insert(rp); } }
+                }
+            }
+        }
 
         let base_name = name.clone();
         let mut candidate = format!("{} (Clone)", base_name);
@@ -702,7 +815,7 @@ pub async fn clone_ase_server(
         loop {
             let exists: bool = conn
                 .query_row(
-                    "SELECT EXISTS(SELECT 1 FROM ase_servers WHERE name = ?1)",
+                    "SELECT EXISTS(SELECT 1 FROM ase_servers WHERE LOWER(name) = LOWER(?1))",
                     [&candidate],
                     |row| row.get(0),
                 )
@@ -713,21 +826,36 @@ pub async fn clone_ase_server(
             candidate = format!("{} (Clone {})", base_name, counter);
             counter += 1;
         }
-        candidate
+
+        let mut copy_counter = 1u32;
+        let chosen_path = loop {
+            let folder = if copy_counter == 1 {
+                format!("{}_copy", base_folder)
+            } else {
+                format!("{}_copy_{}", base_folder, copy_counter)
+            };
+            let cand_path = parent_dir.join(&folder);
+            let norm_cand = cand_path.to_string_lossy().replace('\\', "/").trim_end_matches('/').to_lowercase();
+            if !existing_paths.contains(&norm_cand) && !cand_path.exists() {
+                break cand_path;
+            }
+            copy_counter += 1;
+        };
+
+        let pick_free_port = |base: u16, extra_used: &[u16]| -> u16 {
+            let mut p = base.saturating_add(10);
+            if p < 1024 { p = 7787; }
+            while used_ports.contains(&p) || extra_used.contains(&p) {
+                p = if p >= 65500 { 10000 } else { p + 10 };
+            }
+            p
+        };
+        let gp = pick_free_port(port, &[]);
+        let qp = pick_free_port(query_port, &[gp]);
+        let rp = pick_free_port(rcon_port, &[gp, qp]);
+
+        (candidate, chosen_path, gp, qp, rp)
     };
-
-    let source_path = PathBuf::from(&install_path);
-    let new_install_path = source_path.parent().unwrap_or(&source_path).join(format!(
-        "{}_copy",
-        source_path
-            .file_name()
-            .unwrap_or_default()
-            .to_string_lossy()
-    ));
-
-    let new_port = port + 10;
-    let new_query_port = query_port + 10;
-    let new_rcon_port = rcon_port + 10;
 
     std::fs::create_dir_all(&new_install_path)
         .map_err(|e| format!("Failed to create directory: {}", e))?;
@@ -749,31 +877,15 @@ pub async fn clone_ase_server(
         let gus_path = dest_config_dir.join("GameUserSettings.ini");
         if gus_path.exists() {
             if let Ok(content) = crate::services::ini_parser::IniParser::read_file_to_string(&gus_path) {
-                let mut gus_data = crate::ase::ini_parser::IniData::parse(&content);
-                let ss = gus_data.ensure_section("ServerSettings");
-                
-                if let Some(entry) = ss.entries.iter_mut().find(|e| e.key.to_lowercase() == "sessionname") {
-                    entry.value = new_name.clone();
-                } else {
-                    ss.entries.push(crate::ase::ini_parser::IniEntry {
-                        key: "SessionName".to_string(),
-                        value: new_name.clone(),
-                        comment: None,
-                    });
-                }
-                
-                let sss = gus_data.ensure_section("SessionSettings");
-                if let Some(entry) = sss.entries.iter_mut().find(|e| e.key.to_lowercase() == "sessionname") {
-                    entry.value = new_name.clone();
-                } else {
-                    sss.entries.push(crate::ase::ini_parser::IniEntry {
-                        key: "SessionName".to_string(),
-                        value: new_name.clone(),
-                        comment: None,
-                    });
-                }
-                
-                let _ = crate::services::ini_parser::IniParser::write_string_to_file_utf8(&gus_path, &gus_data.serialize());
+                let mut updated = content;
+                updated = crate::services::ini_parser::IniParser::update_key(&updated, "ServerSettings", "SessionName", &new_name);
+                updated = crate::services::ini_parser::IniParser::update_key(&updated, "ServerSettings", "Port", &new_port.to_string());
+                updated = crate::services::ini_parser::IniParser::update_key(&updated, "ServerSettings", "QueryPort", &new_query_port.to_string());
+                updated = crate::services::ini_parser::IniParser::update_key(&updated, "ServerSettings", "RCONPort", &new_rcon_port.to_string());
+                updated = crate::services::ini_parser::IniParser::update_key(&updated, "URL", "Port", &new_port.to_string());
+                updated = crate::services::ini_parser::IniParser::update_key(&updated, "URL", "QueryPort", &new_query_port.to_string());
+                updated = crate::services::ini_parser::IniParser::update_key(&updated, "SessionSettings", "SessionName", &new_name);
+                let _ = crate::services::ini_parser::IniParser::write_string_to_file_utf8(&gus_path, &updated);
             }
         }
     }
@@ -992,7 +1104,16 @@ pub async fn extract_ase_save_data(
 
 #[tauri::command]
 pub async fn validate_ase_install_path(install_path: String) -> Result<bool, String> {
-    let path = PathBuf::from(&install_path);
+    let mut path = PathBuf::from(&install_path);
+    if path.file_name() == Some(std::ffi::OsStr::new("ShooterGame")) {
+        if let Some(parent) = path.parent() {
+            path = parent.to_path_buf();
+        }
+    }
+
+    if let Some(client_info) = crate::commands::server::detect_steam_client_install(&path) {
+        return Err(client_info.reason);
+    }
     let exe_path = path
         .join("ShooterGame")
         .join("Binaries")

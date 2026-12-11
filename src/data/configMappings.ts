@@ -82,14 +82,18 @@ export const GAME_USER_SETTINGS_SCHEMA: ConfigGroup[] = [
                     { value: 'TheCenter_WP', label: 'The Center', group: 'released' },
                     { value: 'Aberration_WP', label: 'Aberration', group: 'released' },
                     { value: 'Extinction_WP', label: 'Extinction', group: 'released' },
-                    { value: 'Astraeos_WP', label: 'Astraeos', group: 'released' },
                     { value: 'Ragnarok_WP', label: 'Ragnarok', group: 'released' },
                     { value: 'Valguero_WP', label: 'Valguero', group: 'released' },
                     { value: 'Genesis_WP', label: 'Genesis Part 1', group: 'released' },
                     { value: 'ClubARK_WP', label: 'Club ARK', group: 'released' },
+                    // Official Paid DLC Maps
+                    { value: 'Astraeos_WP', label: 'Astraeos', group: 'released' },
+                    { value: 'LostColony_WP', label: 'Lost Colony', group: 'released' },
+                    { value: 'Dragontopia_WP', label: 'Dragontopia', group: 'released' },
 
                     // Premium Mod Maps
-                    { value: 'LostColony_WP', label: 'Lost Colony', group: 'premium' },
+                    { value: 'TheVolcano_WP', label: 'The Volcano', group: 'premium' },
+                    { value: 'Nyrandil_WP', label: 'Nyrandil', group: 'premium' },
                     { value: 'Forglar_WP', label: 'Forglar', group: 'premium' },
                     { value: 'TemptressLagoon_WP', label: 'Temptress Lagoon', group: 'premium' },
                     { value: 'Reverence_WP', label: 'Reverence', group: 'premium' },
@@ -105,7 +109,7 @@ export const GAME_USER_SETTINGS_SCHEMA: ConfigGroup[] = [
                     { value: 'Vanna_WP', label: 'Vanna', group: 'modded' },
                     { value: 'TaeniaStella_WP', label: 'TaeniaStella', group: 'modded' },
 
-                    // Upcoming Official Maps (Roadmap)
+                    // Upcoming Official Maps (Auto-promoted on Steam release)
                     { value: 'Genesis2_WP', label: 'Genesis Part 2', group: 'upcoming' },
                     { value: 'Fjordur_WP', label: 'Fjordur', group: 'upcoming' },
                     { value: 'CrystalIsles_WP', label: 'Crystal Isles', group: 'upcoming' },
@@ -282,6 +286,15 @@ export const GAME_USER_SETTINGS_SCHEMA: ConfigGroup[] = [
                 max: 15,
                 step: 0.5,
                 description: 'Override max wild dino level (5.0 = level 150)'
+            },
+            {
+                section: 'ServerSettings',
+                key: 'MaxDifficulty',
+                label: 'Max Difficulty (Lvl 150 Cap)',
+                type: 'boolean',
+                defaultValue: 'False',
+                description: 'Forces max wild dino level to 150 (overrides OverrideOfficialDifficulty when enabled)',
+                wikiLink: 'https://ark.wiki.gg/wiki/Server_configuration#ServerSettings'
             }
         ]
     },

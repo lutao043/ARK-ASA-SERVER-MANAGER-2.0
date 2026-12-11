@@ -357,11 +357,13 @@ export const EnhancedServerCard: React.FC<EnhancedServerCardProps> = ({
                       {t('dashboard.card.editNotes')}
                     </button>
                     <button
-                      onClick={() => {
+                      onClick={(e) => {
+                        e.stopPropagation();
                         onMoveServer?.(server);
                         setIsMenuOpen(false);
                       }}
-                      className="flex w-full items-center gap-2 px-3 py-2 text-sm text-slate-300 hover:bg-slate-700 hover:text-blue-400 transition-colors"
+                      disabled={server.status !== 'stopped' && server.status !== 'crashed'}
+                      className="flex w-full items-center gap-2 px-3 py-2 text-sm text-slate-300 hover:bg-slate-700 hover:text-blue-400 transition-colors disabled:opacity-40 disabled:pointer-events-none"
                     >
                       <HardDrive className="h-4 w-4" />
                       {t('serverManager.actions.moveServer')}

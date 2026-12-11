@@ -222,7 +222,7 @@ impl ConfigGenerator {
 
     /// Get all available map profiles
     pub fn get_map_profiles() -> Vec<MapProfile> {
-        return vec![
+        let profiles = vec![
             MapProfile {
                 map_id: "TheIsland_WP".to_string(),
                 map_name: "The Island".to_string(),
@@ -413,7 +413,38 @@ impl ConfigGenerator {
                 recommended_mods: vec!["1376189".to_string()],
                 custom_settings: HashMap::new(),
             },
+            MapProfile {
+                map_id: "Dragontopia_WP".to_string(),
+                map_name: "Dragontopia".to_string(),
+                difficulty_offset: 1.2,
+                xp_multiplier: 1.5,
+                harvest_multiplier: 1.2,
+                taming_multiplier: 1.5,
+                recommended_mods: vec![],
+                custom_settings: HashMap::new(),
+            },
         ];
+
+        let mut all_profiles = profiles;
+        for dyn_map in crate::services::official_maps::get_dynamic_official_maps() {
+            if dyn_map.category != "upcoming"
+                && !all_profiles
+                    .iter()
+                    .any(|p| p.map_id.eq_ignore_ascii_case(&dyn_map.map_id))
+            {
+                all_profiles.push(MapProfile {
+                    map_id: dyn_map.map_id,
+                    map_name: dyn_map.name,
+                    difficulty_offset: 1.0,
+                    xp_multiplier: 1.0,
+                    harvest_multiplier: 1.0,
+                    taming_multiplier: 1.0,
+                    recommended_mods: vec![],
+                    custom_settings: HashMap::new(),
+                });
+            }
+        }
+        all_profiles
     }
 
     /// Get profile for a specific map
@@ -603,7 +634,7 @@ impl ConfigGenerator {
             .iter()
             .map(|m| m.trim().to_string())
             .filter(|m| {
-                !m.is_empty() && m != "0" && m != "927083" && m.chars().all(|c| c.is_ascii_digit())
+                !m.is_empty() && m != "0" && m.chars().all(|c| c.is_ascii_digit())
             })
             .collect();
 
@@ -1431,6 +1462,8 @@ impl ConfigGenerator {
                 &format!("{:.6}", p.stack_size_multiplier),
             );
 
+            game_content = crate::services::ini_parser::IniParser::normalize_known_bool_entries(&game_content);
+
             // Write Game.ini immediately since Transfer Policy doesn't touch it YET
             println!("  📝 [Debug] Writing Game.ini with Event overrides...");
             if crate::services::ini_parser::IniParser::is_file_readonly(&game_path) {
@@ -1559,10 +1592,26 @@ impl ConfigGenerator {
             println!("  🔒 [Read-Only Guard] GameUserSettings.ini is marked Read-Only by user. Preserving manual lock and skipping automated startup overwrite.");
         } else {
             println!("  💾 Updating GameUserSettings.ini with current server settings...");
+            let normalized_gus = crate::services::ini_parser::IniParser::normalize_known_bool_entries(&final_gus);
             crate::services::ini_parser::IniParser::write_string_to_file_utf8(
-                &gus_path, &final_gus,
+                &gus_path, &normalized_gus,
             )
             .map_err(|e| e.to_string())?;
+        }
+
+        // 6.5. Normalize drifted lowercase bools in Game.ini when writable
+        let game_path = config_dir.join("Game.ini");
+        if game_path.exists() && !crate::services::ini_parser::IniParser::is_file_readonly(&game_path) {
+            if let Ok(raw_game) = crate::services::ini_parser::IniParser::read_file_to_string(&game_path) {
+                let normalized_game = crate::services::ini_parser::IniParser::normalize_known_bool_entries(&raw_game);
+                if normalized_game != raw_game {
+                    crate::services::ini_parser::IniParser::write_string_to_file_utf8(
+                        &game_path,
+                        &normalized_game,
+                    )
+                    .map_err(|e| e.to_string())?;
+                }
+            }
         }
 
         Ok(())
@@ -1667,6 +1716,17 @@ pub fn normalize_map_name(map: &str) -> String {
     if trimmed.eq_ignore_ascii_case("Bjarnheim") || trimmed.eq_ignore_ascii_case("Bjarnheim_WP") {
         return "Bjarnheim_WP".to_string();
     }
+    if trimmed.eq_ignore_ascii_case("Dragontopia") || trimmed.eq_ignore_ascii_case("Dragontopia_WP") {
+        return "Dragontopia_WP".to_string();
+    }
+    if trimmed.eq_ignore_ascii_case("BobsMissions")
+        || trimmed.eq_ignore_ascii_case("BobsMissions_WP")
+    {
+        return "BobsMissions_WP".to_string();
+    }
+    if let Some(dyn_id) = crate::services::official_maps::normalize_dynamic_map_name(trimmed) {
+        return dyn_id;
+    }
     trimmed.to_string()
 }
 
@@ -1684,14 +1744,22 @@ pub fn is_official_map(map: &str) -> bool {
         "Genesis_WP",
         "Genesis2_WP",
         "ClubARK_WP",
+        "BobsMissions_WP",
+        "BobsMissions",
         "LostColony_WP",
         "Fjordur_WP",
         "CrystalIsles_WP",
         "LostIsland_WP",
         "Astraeos_WP",
         "Astraeos",
+        "Dragontopia_WP",
+        "Dragontopia",
     ];
-    OFFICIAL_MAPS.iter().any(|m| m.eq_ignore_ascii_case(&normalized) || m.eq_ignore_ascii_case(map.trim()))
+    OFFICIAL_MAPS
+        .iter()
+        .any(|m| m.eq_ignore_ascii_case(&normalized) || m.eq_ignore_ascii_case(map.trim()))
+        || crate::services::official_maps::is_dynamic_official_map(&normalized)
+        || crate::services::official_maps::is_dynamic_official_map(map)
 }
 
 pub fn resolve_map_mod_id(map: &str, active_mods: &[String]) -> Option<String> {
@@ -1703,12 +1771,13 @@ pub fn resolve_map_mod_id(map: &str, active_mods: &[String]) -> Option<String> {
         || trimmed.eq_ignore_ascii_case("Svartalfheim_WP")
         || trimmed.eq_ignore_ascii_case("SVARTALFHEIM")
     {
-        // Check for Free version (893657 or 927084), else default to Premium (962796)
+        // Check for Free version (893657 or 928623), else default to Premium (962796)
+        // Note: 927084 is the official Love Ascended event mod, not Svartalfheim
         if active_mods.iter().any(|m| m == "893657") {
             return Some("893657".to_string());
         }
-        if active_mods.iter().any(|m| m == "927084") {
-            return Some("927084".to_string());
+        if active_mods.iter().any(|m| m == "928623") {
+            return Some("928623".to_string());
         }
         return Some("962796".to_string());
     }
@@ -1786,6 +1855,26 @@ pub fn resolve_map_mod_id(map: &str, active_mods: &[String]) -> Option<String> {
     {
         return Some("965905".to_string());
     }
+    if trimmed.eq_ignore_ascii_case("TheVolcano")
+        || trimmed.eq_ignore_ascii_case("TheVolcano_WP")
+        || trimmed.eq_ignore_ascii_case("THEVOLCANO")
+    {
+        // Free version (1158003) vs Premium (1263106)
+        if active_mods.iter().any(|m| m == "1263106") {
+            return Some("1263106".to_string());
+        }
+        return Some("1158003".to_string());
+    }
+    if trimmed.eq_ignore_ascii_case("Nyrandil")
+        || trimmed.eq_ignore_ascii_case("Nyrandil_WP")
+        || trimmed.eq_ignore_ascii_case("NYRANDIL")
+    {
+        // Free version (965599) vs Premium (1027407)
+        if active_mods.iter().any(|m| m == "1027407") {
+            return Some("1027407".to_string());
+        }
+        return Some("965599".to_string());
+    }
     None
 }
 
@@ -1800,6 +1889,8 @@ pub fn get_mod_id_for_map(map: &str) -> Option<&'static str> {
         "TemptressLagoon_WP" | "TemptressLagoon" | "Temptress_Lagoon" => Some("935048"),
         "Reverence_WP" | "Reverence" | "REVERENCE" => Some("932906"),
         "Bjarnheim_WP" | "Bjarnheim" | "BJARNHEIM" => Some("1376189"),
+        "TheVolcano_WP" | "TheVolcano" | "THEVOLCANO" => Some("1158003"),
+        "Nyrandil_WP" | "Nyrandil" | "NYRANDIL" => Some("965599"),
         "ScorchedEarthRM_WP" | "ScorchedEarthRM" | "ScorchedEarthReborn" => Some("1465909"),
         "TheIslandReforged" | "IslandReforged" => Some("1460513"),
         "ClubARK_WP" | "ClubARK" | "ClubArk" => Some("949666"),
@@ -1831,5 +1922,56 @@ mod tests {
         assert_eq!(resolve_map_mod_id("ScorchedEarth_WP", &[]), None);
         assert_eq!(resolve_map_mod_id("Astraeos_WP", &[]), None);
         assert_eq!(get_mod_id_for_map("TheIsland_WP"), None);
+    }
+
+    #[test]
+    fn test_event_mods_not_stripped_from_active_mods() {
+        let input_mods = vec![
+            "927083".to_string(), // Official Turkey Trial Event Mod ID
+            "940975".to_string(),
+            "0".to_string(),
+            "".to_string(),
+            "  929420  ".to_string(),
+            "930494".to_string(),
+        ];
+
+        let valid_mods: Vec<String> = input_mods
+            .iter()
+            .map(|m| m.trim().to_string())
+            .filter(|m| {
+                !m.is_empty() && m != "0" && m.chars().all(|c| c.is_ascii_digit())
+            })
+            .collect();
+
+        // 927083 should be retained and not dropped!
+        assert_eq!(valid_mods, vec!["927083", "940975", "929420", "930494"]);
+        assert!(valid_mods.contains(&"927083".to_string()));
+    }
+
+    #[test]
+    fn test_dynamic_official_map_registration() {
+        use crate::services::official_maps::{set_dynamic_official_maps, OfficialMapRecord};
+        set_dynamic_official_maps(vec![OfficialMapRecord {
+            map_id: "Elysium_WP".to_string(),
+            aliases: vec!["Elysium".to_string()],
+            name: "Elysium".to_string(),
+            description: "Future official expansion".to_string(),
+            category: "dlc".to_string(),
+            dlc_type: "Paid DLC".to_string(),
+            steam_app_id: Some(9000003),
+            release_date: Some("2027".to_string()),
+            image_url: None,
+            local_image_path: None,
+            color: "#38bdf8".to_string(),
+            icon: "🗺️".to_string(),
+            size: "Large".to_string(),
+            source: "steam_dlc".to_string(),
+            last_synced_at: None,
+        }]);
+        assert!(is_official_map("Elysium_WP"));
+        assert!(is_official_map("elysium"));
+        assert_eq!(normalize_map_name("elysium"), "Elysium_WP");
+        assert_eq!(resolve_map_mod_id("Elysium_WP", &[]), None);
+        set_dynamic_official_maps(Vec::new());
     }
 }

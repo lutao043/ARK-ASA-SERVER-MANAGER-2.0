@@ -2,7 +2,7 @@
 import { useState, useEffect, useMemo, memo, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createPortal } from 'react-dom';
-import { Save, Loader2, Search, Sliders, ExternalLink, FileText, Copy, Check, RotateCcw, AlertTriangle, GraduationCap, BarChart3, Shield, X, ChevronDown, ChevronUp, MapPin, Compass, Clock, Sparkles, Globe, Package, Download, Terminal } from 'lucide-react';
+import { Save, Loader2, Search, Sliders, ExternalLink, FileText, Copy, Check, RotateCcw, AlertTriangle, GraduationCap, BarChart3, Shield, X, ChevronDown, ChevronUp, MapPin, Compass, Clock, Sparkles, Globe, Package, Download, Terminal, RefreshCw } from 'lucide-react';
 import { cn } from '../utils/helpers';
 import { readConfig, saveConfig, updateServerSettings, getInstalledMods, installMod } from '../utils/tauri';
 import toast from 'react-hot-toast';
@@ -26,34 +26,26 @@ import StatMultiplierEditor from '../components/config/StatMultiplierEditor';
 import AntiCheatDashboard from '../components/server/AntiCheatDashboard';
 import AdvancedConfigDashboard from '../components/server/AdvancedConfigDashboard';
 import { MODDED_MAP_PRESETS, ASA_MODDED_MAP_PRESETS, buildLaunchArgs, getModdedMapByMapArg, isModLikelyMap, detectMapArgumentFromMod, isOfficialMap, type ModdedMapPreset } from '../data/moddedMapRegistry';
+import { BUILTIN_OFFICIAL_MAPS } from '../data/officialMapsCatalog';
+import { useOfficialMapStore } from '../stores/officialMapStore';
 import PlatformSelector from '../components/config/PlatformSelector';
 import ServerSelect from '../components/ui/ServerSelect';
 import ServerPresetModal from '../components/presets/ServerPresetModal';
 import ModMapHubModal from '../components/modals/ModMapHubModal';
 import type { ModInfo } from '../types';
 
-// Map images
-import mapTheIsland from '../assets/maps/the_island.png';
-import mapScorchedEarth from '../assets/maps/scorched_earth.png';
-import mapTheCenter from '../assets/maps/the_center.png';
-import mapAberration from '../assets/maps/aberration.png';
-import mapExtinction from '../assets/maps/extinction.png';
-import mapRagnarok from '../assets/maps/ragnarok.png';
-import mapValguero from '../assets/maps/valguero.png';
-import mapLostColony from '../assets/maps/lost_colony.png';
-import mapAstraeos from '../assets/maps/astraeos.png';
+// Local mod map artwork
+import mapTheIsland from '../assets/maps/the_island.jpg';
+import mapScorchedEarth from '../assets/maps/scorched_earth.jpg';
 import mapForglar from '../assets/maps/forglar.png';
 import mapSvartalfheim from '../assets/maps/svartalfheim.png';
 import mapAmissa from '../assets/maps/amissa.png';
 import mapInsaluna from '../assets/maps/insaluna.png';
 import mapTemptressLagoon from '../assets/maps/temptress_lagoon.png';
 import mapReverence from '../assets/maps/reverence.png';
-import mapGenesis from '../assets/maps/genesis.png';
-import mapGenesis2 from '../assets/maps/genesis2.png';
-import mapFjordur from '../assets/maps/fjordur.png';
-import mapCrystalIsles from '../assets/maps/crystal_isles.png';
-import mapLostIsland from '../assets/maps/lost_island.png';
-import mapArkClub from '../assets/maps/ark_club.png';
+import mapTheVolcano from '../assets/maps/the_volcano.png';
+import mapNyrandil from '../assets/maps/nyrandil.png';
+import mapBjarnheim from '../assets/maps/bjarnheim.png';
 
 // Render-time translation helpers for map metadata (keys fall back to the English source text)
 const mapDescriptionLabel = (t: any, mapKey: string, description: string) =>
@@ -74,228 +66,50 @@ interface MapInfo {
     author?: string;
 }
 
+const MOD_FALLBACK_IMAGES: Record<string, string> = {
+    'Forglar_WP': mapForglar,
+    'Svartalfheim_WP': mapSvartalfheim,
+    'Amissa_WP': mapAmissa,
+    'Insaluna_WP': mapInsaluna,
+    'TemptressLagoon_WP': mapTemptressLagoon,
+    'Reverence_WP': mapReverence,
+    'TheVolcano_WP': mapTheVolcano,
+    'Nyrandil_WP': mapNyrandil,
+    'ScorchedEarthRM_WP': mapScorchedEarth,
+    'Bjarnheim_WP': mapBjarnheim,
+};
+
 const MAP_METADATA: Record<string, MapInfo> = {
-    'TheIsland_WP': {
-        name: 'The Island',
-        description: 'The original ARK experience — tropical island with diverse biomes.',
-        color: '#22c55e',
-        icon: '🏝️',
-        size: 'Large (~8 GB)',
-        image: mapTheIsland,
-        dlcType: 'Official Release'
-    },
-    'ScorchedEarth_WP': {
-        name: 'Scorched Earth',
-        description: 'Harsh desert survival. Find water, shield from heat, and tame the desert beasts.',
-        color: '#f59e0b',
-        icon: '🏜️',
-        size: 'Medium (~5 GB)',
-        image: mapScorchedEarth,
-        dlcType: 'Official Release'
-    },
-    'TheCenter_WP': {
-        name: 'The Center',
-        description: 'Massive open-world map with floating islands, lava biomes, and deep oceans.',
-        color: '#3b82f6',
-        icon: '🌊',
-        size: 'Large (~9 GB)',
-        image: mapTheCenter,
-        dlcType: 'Official Release'
-    },
-    'Aberration_WP': {
-        name: 'Aberration',
-        description: 'Bioluminescent underground cave system. Watch out for radiation and hazardous creatures.',
-        color: '#a855f7',
-        icon: '🍄',
-        size: 'Medium (~6 GB)',
-        image: mapAberration,
-        dlcType: 'Official Release'
-    },
-    'Extinction_WP': {
-        name: 'Extinction',
-        description: 'Post-apocalyptic Earth overrun by element-corrupted creatures. Discover proto-ARKs.',
-        color: '#64748b',
-        icon: '🏚️',
-        size: 'Large (~10 GB)',
-        image: mapExtinction,
-        dlcType: 'Official Release'
-    },
-    'Ragnarok_WP': {
-        name: 'Ragnarok',
-        description: 'Viking-themed mega map featuring active volcanoes, hot springs, and high-altitude biomes.',
-        color: '#ef4444',
-        icon: '⚔️',
-        size: 'Large (~11 GB)',
-        image: mapRagnarok,
-        dlcType: 'Official Release'
-    },
-    'Valguero_WP': {
-        name: 'Valguero',
-        description: 'Dramatically diverse terrain featuring valleys, gorges, and a massive underground ocean.',
-        color: '#10b981',
-        icon: '🦖',
-        size: 'Large (~9 GB)',
-        image: mapValguero,
-        dlcType: 'Official Release'
-    },
-    'ClubARK_WP': {
-        name: 'Club ARK',
-        description: 'Social hub featuring mini-games, arenas, and dinosaur racing.',
-        color: '#e11d48',
-        icon: '🌴',
-        size: 'Large (~2 GB)',
-        image: mapArkClub,
-        dlcType: 'Official Release'
-    },
-    'LostColony_WP': {
-        name: 'Lost Colony',
-        description: 'Paid DLC expansion. Explore forgotten celestial outposts and sci-fi hazards.',
-        color: '#8b5cf6',
-        icon: '🚀',
-        size: 'Large (~8 GB)',
-        image: mapLostColony,
-        dlcType: 'Paid DLC'
-    },
-    'Astraeos_WP': {
-        name: 'Astraeos',
-        description: 'Premium community mod map. Dynamic stargates and custom ruins.',
-        color: '#ec4899',
-        icon: '✨',
-        size: 'Large (~7 GB)',
-        image: mapAstraeos,
-        dlcType: 'Premium Mod'
-    },
-    'Forglar_WP': {
-        name: 'Forglar',
-        description: 'Premium community mod map featuring dense fantasy forests and mythical caves.',
-        color: '#06b6d4',
-        icon: '🌿',
-        size: 'Medium (~6 GB)',
-        image: mapForglar,
-        dlcType: 'Premium Mod'
-    },
-    'Svartalfheim_WP': {
-        name: 'Svartalfheim',
-        description: 'Premium dwarf-themed community mod map. Resource rich, no flyers allowed.',
-        color: '#0284c7',
-        icon: '⛰️',
-        size: 'Medium (~5 GB)',
-        image: mapSvartalfheim,
-        dlcType: 'Premium Mod'
-    },
-    'Amissa_WP': {
-        name: 'Amissa',
-        description: 'Premium community mod map. Bounded by majestic floating shrines.',
-        color: '#16a34a',
-        icon: '🍃',
-        size: 'Large (~8 GB)',
-        image: mapAmissa,
-        dlcType: 'Premium Mod'
-    },
-    'Insaluna_WP': {
-        name: 'Insaluna',
-        description: 'Premium community mod map. Deep craters and celestial bioluminescence.',
-        color: '#818cf8',
-        icon: '🌙',
-        size: 'Large (~7 GB)',
-        image: mapInsaluna,
-        dlcType: 'Premium Mod'
-    },
-    'TemptressLagoon_WP': {
-        name: 'Temptress Lagoon',
-        description: 'Premium community mod map. Tropical paradise with volcanic sand beaches.',
-        color: '#0ea5e9',
-        icon: '🏝️',
-        size: 'Medium (~5 GB)',
-        image: mapTemptressLagoon,
-        dlcType: 'Premium Mod'
-    },
-    'Reverence_WP': {
-        name: 'Reverence',
-        description: 'Premium community mod map featuring ancient coliseums and massive arches.',
-        color: '#d97706',
-        icon: '🏛️',
-        size: 'Large (~9 GB)',
-        image: mapReverence,
-        dlcType: 'Premium Mod'
-    },
-    'ScorchedEarthRM_WP': {
-        name: 'Scorched Earth Reborn',
-        description: 'Modded expansion of the Scorched Earth desert with custom biomes and expansions.',
-        color: '#f97316',
-        icon: '🔥',
-        size: 'Large (~6 GB)',
-        image: mapScorchedEarth,
-        dlcType: 'Modded Expansion'
-    },
-    'Bjarnheim_WP': {
-        name: 'Bjarnheim',
-        description: '144km² Nordic fantasy map by Nekatus inspired by Skyrim, featuring Fimbulwinter, custom bosses, and harsh winter biomes.',
-        color: '#38bdf8',
-        icon: '❄️',
-        size: 'Large (~12 GB)',
-        image: mapFjordur,
-        dlcType: 'CurseForge Mod'
-    },
-    'Genesis_WP': {
-        name: 'Genesis Part 1',
-        description: 'Virtual simulation with extreme environments and unique mission biomes.',
-        color: '#14b8a6',
-        icon: '🧬',
-        size: 'Medium (~7 GB)',
-        image: mapGenesis,
-        dlcType: 'Official Release'
-    },
-    'Genesis2_WP': {
-        name: 'Genesis Part 2',
-        description: 'Massive colony spaceship with distinct rings. Coming 2026.',
-        color: '#6366f1',
-        icon: '🛸',
-        size: 'Large (~12 GB)',
-        image: mapGenesis2,
-        dlcType: 'Upcoming (2026)'
-    },
-    'Fjordur_WP': {
-        name: 'Fjordur',
-        description: 'Cold Norse realms with multiple dimensions. Coming 2026.',
-        color: '#0ea5e9',
-        icon: '❄️',
-        size: 'Large (~10 GB)',
-        image: mapFjordur,
-        dlcType: 'Upcoming (2026)'
-    },
-    'CrystalIsles_WP': {
-        name: 'Crystal Isles',
-        description: 'Crystal-infused peaks and colorful floating islands. Coming 2026-2027.',
-        color: '#c084fc',
-        icon: '💎',
-        size: 'Large (~9 GB)',
-        image: mapCrystalIsles,
-        dlcType: 'Upcoming (2026-2027)'
-    },
-    'LostIsland_WP': {
-        name: 'Lost Island',
-        description: 'Massive map featuring diverse biomes and ruins. Coming 2026-2027.',
-        color: '#fb923c',
-        icon: '🌋',
-        size: 'Large (~10 GB)',
-        image: mapLostIsland,
-        dlcType: 'Upcoming (2026-2027)'
-    }
+    ...Object.fromEntries(
+        BUILTIN_OFFICIAL_MAPS.map(m => [
+            m.id,
+            {
+                name: m.name,
+                description: m.description,
+                color: m.color,
+                icon: m.icon,
+                size: m.size,
+                image: m.image,
+                dlcType: m.dlcType,
+            },
+        ])
+    ),
 };
 
 // Add modded map entries to MAP_METADATA dynamically
 MODDED_MAP_PRESETS.filter(p => p.serverType === 'ASA').forEach(p => {
-    MAP_METADATA[p.mapArgument] = {
-        name: p.name,
-        description: p.description,
-        color: p.color,
-        icon: p.icon,
-        size: p.size,
-        image: p.mapArgument === 'ScorchedEarthRM_WP' ? mapScorchedEarth : mapTheIsland, // Use fallback images
-        dlcType: p.dlcType,
-        author: p.author
-    };
+    if (!MAP_METADATA[p.mapArgument]) {
+        MAP_METADATA[p.mapArgument] = {
+            name: p.name,
+            description: p.description,
+            color: p.color,
+            icon: p.icon,
+            size: p.size,
+            image: MOD_FALLBACK_IMAGES[p.mapArgument] || mapTheIsland,
+            dlcType: p.dlcType,
+            author: p.author
+        };
+    }
 });
 
 const TextAreaFieldInput = ({
@@ -732,6 +546,7 @@ const MapSelectorDropdown = ({
     groupedOptions,
     handleChange,
     matchedInstalledMod,
+    mapMetadata = MAP_METADATA,
 }: {
     value: string;
     dropdownValue: string;
@@ -740,6 +555,7 @@ const MapSelectorDropdown = ({
     groupedOptions: Record<string, any[]>;
     handleChange: (val: string) => void;
     matchedInstalledMod?: ModInfo;
+    mapMetadata?: Record<string, MapInfo>;
 }) => {
     const { t } = useTranslation();
     const [isOpen, setIsOpen] = useState(false);
@@ -852,7 +668,7 @@ const MapSelectorDropdown = ({
                                 {groupedOptions.installed.map(opt => {
                                     const isSelected = dropdownValue.toLowerCase() === opt.value.toLowerCase() || value.toLowerCase() === opt.value.toLowerCase();
                                     const mod = opt.mod as ModInfo | undefined;
-                                    const meta = MAP_METADATA[opt.value];
+                                    const meta = mapMetadata[opt.value];
                                     const thumbnail = mod?.thumbnailUrl || meta?.image;
                                     return (
                                         <button
@@ -930,7 +746,7 @@ const MapSelectorDropdown = ({
                             <div className="space-y-1">
                                 {groupedOptions.released.map(opt => {
                                     const isSelected = dropdownValue.toLowerCase() === opt.value.toLowerCase() || value.toLowerCase() === opt.value.toLowerCase();
-                                    const meta = MAP_METADATA[opt.value];
+                                    const meta = mapMetadata[opt.value];
                                     return (
                                         <button
                                             key={opt.value}
@@ -997,7 +813,7 @@ const MapSelectorDropdown = ({
                             <div className="space-y-1">
                                 {groupedOptions.premium.map(opt => {
                                     const isSelected = dropdownValue.toLowerCase() === opt.value.toLowerCase() || value.toLowerCase() === opt.value.toLowerCase();
-                                    const meta = MAP_METADATA[opt.value];
+                                    const meta = mapMetadata[opt.value];
                                     return (
                                         <button
                                             key={opt.value}
@@ -1064,7 +880,7 @@ const MapSelectorDropdown = ({
                             <div className="space-y-1">
                                 {groupedOptions.modded.map(opt => {
                                     const isSelected = dropdownValue.toLowerCase() === opt.value.toLowerCase() || value.toLowerCase() === opt.value.toLowerCase();
-                                    const meta = MAP_METADATA[opt.value];
+                                    const meta = mapMetadata[opt.value];
                                     return (
                                         <button
                                             key={opt.value}
@@ -1131,7 +947,7 @@ const MapSelectorDropdown = ({
                             <div className="space-y-1">
                                 {groupedOptions.upcoming.map(opt => {
                                     const isSelected = dropdownValue.toLowerCase() === opt.value.toLowerCase() || value.toLowerCase() === opt.value.toLowerCase();
-                                    const meta = MAP_METADATA[opt.value];
+                                    const meta = mapMetadata[opt.value];
                                     return (
                                         <button
                                             key={opt.value}
@@ -1249,17 +1065,53 @@ interface PendingChange {
     newValue: string;
 }
 
-/** Keys whose value differs from what is saved on disk (empty values are not written, so skipped) */
-export const computeConfigChanges = (current: IniMaps, saved: IniMaps): PendingChange[] => {
+export const computeConfigChanges = (
+    current: IniMaps,
+    saved: IniMaps,
+    options?: {
+        includeDeletions?: boolean;
+        rawGusChanged?: boolean;
+        rawGameChanged?: boolean;
+    }
+): PendingChange[] => {
+    const includeDeletions = options?.includeDeletions ?? false;
     const changes: PendingChange[] = [];
     for (const file of ['GameUserSettings', 'Game'] as IniFile[]) {
+        const fileStartLen = changes.length;
         for (const [section, values] of current[file]) {
             for (const [key, newValue] of values) {
-                if (newValue === undefined || newValue === null || newValue.trim() === '') continue;
+                const isEmpty = newValue === undefined || newValue === null || newValue.trim() === '';
                 const oldValue = saved[file].get(section)?.get(key);
+                if (isEmpty) {
+                    // Only report cleared values if the key previously held a non-empty value on disk during raw edits
+                    if (includeDeletions && oldValue !== undefined && oldValue.trim() !== '') {
+                        changes.push({ file, section, key, oldValue, newValue: '' });
+                    }
+                    continue;
+                }
                 if (oldValue !== undefined && sameIniValue(oldValue, newValue)) continue;
                 changes.push({ file, section, key, oldValue, newValue });
             }
+        }
+        if (includeDeletions) {
+            for (const [section, values] of saved[file]) {
+                for (const [key, oldValue] of values) {
+                    const currentSection = current[file].get(section);
+                    if (!currentSection || !currentSection.has(key)) {
+                        changes.push({ file, section, key, oldValue, newValue: '' });
+                    }
+                }
+            }
+        }
+        const rawChanged = file === 'GameUserSettings' ? options?.rawGusChanged : options?.rawGameChanged;
+        if (rawChanged && changes.length === fileStartLen) {
+            changes.push({
+                file,
+                section: 'Raw INI',
+                key: 'Formatting / Comments',
+                oldValue: undefined,
+                newValue: 'Modified raw text',
+            });
         }
     }
     return changes;
@@ -1326,7 +1178,9 @@ function SaveChangesDialog({ changes, onCancel, onConfirm }: { changes: PendingC
                                                     ? <span className="text-red-300/80 line-through">{oldText}</span>
                                                     : <span className="text-[var(--text-muted)] italic">{t('configEditor.saveDialog.new', 'new')}</span>}
                                                 <span className="text-[var(--text-muted)]">→</span>
-                                                <span className="text-emerald-300">{describeIniValue(c.newValue, entriesLabel)}</span>
+                                                {c.newValue === ''
+                                                    ? <span className="text-red-400 italic">{t('configEditor.saveDialog.removed', '(removed)')}</span>
+                                                    : <span className="text-emerald-300">{describeIniValue(c.newValue, entriesLabel)}</span>}
                                             </div>
                                         </div>
                                     );
@@ -1374,6 +1228,25 @@ const ConfigInput = memo(({
 }) => {
     const { t } = useTranslation();
     const [isInstallingMap, setIsInstallingMap] = useState(false);
+    const liveOfficialMaps = useOfficialMapStore(s => s.maps);
+    const syncOfficialMaps = useOfficialMapStore(s => s.syncNow);
+    const isSyncingOfficialMaps = useOfficialMapStore(s => s.isSyncing);
+
+    const resolvedMapMetadata = useMemo(() => {
+        const next: Record<string, MapInfo> = { ...MAP_METADATA };
+        liveOfficialMaps.forEach(m => {
+            next[m.id] = {
+                name: m.name,
+                description: m.description,
+                color: m.color,
+                icon: m.icon,
+                size: m.size,
+                image: m.image || m.fallbackImage,
+                dlcType: m.dlcType,
+            };
+        });
+        return next;
+    }, [liveOfficialMaps]);
 
     // Edited in the UI but different from what is saved in the file (numbers compared numerically,
     // booleans case-insensitively). A key absent from the file counts as its default value.
@@ -1530,12 +1403,16 @@ const ConfigInput = memo(({
                         if (p.mapArgument) values.add(p.mapArgument.toLowerCase().trim());
                         if (p.mapModId) values.add(p.mapModId.toLowerCase().trim());
                     });
-                    Object.keys(MAP_METADATA).forEach(k => {
+                    Object.keys(resolvedMapMetadata).forEach(k => {
                         values.add(k.toLowerCase().trim());
+                    });
+                    liveOfficialMaps.forEach(m => {
+                        values.add(m.id.toLowerCase().trim());
+                        m.aliases.forEach(a => values.add(a.toLowerCase().trim()));
                     });
                 }
                 return values;
-            }, [isMapField, field.options, installedMods]);
+            }, [isMapField, field.options, installedMods, resolvedMapMetadata, liveOfficialMaps]);
 
             const isValueKnown = useCallback((val: string) => {
                 if (!val) return false;
@@ -1582,7 +1459,7 @@ const ConfigInput = memo(({
                 );
 
                 // Find currently selected map metadata
-                const selectedMapMeta = MAP_METADATA[value];
+                const selectedMapMeta = resolvedMapMetadata[value];
                 const selectedOption = field.options?.find(o => o.value === dropdownValue);
 
                 // Group options by their group property for premium organization
@@ -1596,11 +1473,17 @@ const ConfigInput = memo(({
                     custom: []
                 };
 
+                const officialDynamicIds = liveOfficialMaps
+                    .filter(m => m.category !== 'upcoming')
+                    .map(m => m.id);
+                const liveOfficialStatus = new Map<string, string>();
+                liveOfficialMaps.forEach(m => liveOfficialStatus.set(m.id.toLowerCase(), m.category));
+
                 // Add detected installed mod maps to groupedOptions.installed
                 const addedInstalledValues = new Set<string>();
                 installedModMaps.forEach(mod => {
                     const mapArg = detectMapArgumentFromMod(mod);
-                    if (isOfficialMap(mapArg)) return;
+                    if (isOfficialMap(mapArg, officialDynamicIds)) return;
                     addedInstalledValues.add(mapArg.toLowerCase());
                     groupedOptions.installed.push({
                         value: mapArg,
@@ -1610,16 +1493,35 @@ const ConfigInput = memo(({
                     });
                 });
 
+                const addedOptionValues = new Set<string>();
                 field.options?.forEach(opt => {
-                    // Don't duplicate if already in installed mod maps unless custom
-                    if (addedInstalledValues.has(opt.value.toLowerCase()) && opt.group !== 'custom') {
+                    const lowerVal = opt.value.toLowerCase();
+                    if (addedInstalledValues.has(lowerVal) && opt.group !== 'custom') {
                         return;
                     }
-                    const g = opt.group || 'released';
+                    const liveCat = liveOfficialStatus.get(lowerVal);
+                    const g = liveCat
+                        ? (liveCat === 'upcoming' ? 'upcoming' : 'released')
+                        : (opt.group || 'released');
+                    addedOptionValues.add(lowerVal);
                     if (groupedOptions[g]) {
-                        groupedOptions[g].push(opt);
+                        groupedOptions[g].push({ ...opt, group: g });
                     } else {
-                        groupedOptions[g] = [opt];
+                        groupedOptions[g] = [{ ...opt, group: g }];
+                    }
+                });
+
+                // Inject any dynamically synced official maps discovered via Steam/disk scan
+                liveOfficialMaps.forEach(m => {
+                    const lowerId = m.id.toLowerCase();
+                    if (!addedOptionValues.has(lowerId)) {
+                        const targetGroup = m.category === 'upcoming' ? 'upcoming' : 'released';
+                        groupedOptions[targetGroup].push({
+                            value: m.id,
+                            label: m.name,
+                            group: targetGroup,
+                        });
+                        addedOptionValues.add(lowerId);
                     }
                 });
 
@@ -1628,7 +1530,7 @@ const ConfigInput = memo(({
                 ) || getModdedMapByMapArg(value, 'ASA');
 
                 const isModdedMapNotInstalled = Boolean(
-                    !isOfficialMap(value) && !isOfficialMap(dropdownValue) && knownModPreset && !matchedInstalledMod && (installedMods || []).every(m => m.id !== knownModPreset.mapModId && detectMapArgumentFromMod(m).toLowerCase() !== value.toLowerCase())
+                    !isOfficialMap(value, officialDynamicIds) && !isOfficialMap(dropdownValue, officialDynamicIds) && knownModPreset && !matchedInstalledMod && (installedMods || []).every(m => m.id !== knownModPreset.mapModId && detectMapArgumentFromMod(m).toLowerCase() !== value.toLowerCase())
                 );
 
                 return (
@@ -1637,17 +1539,29 @@ const ConfigInput = memo(({
                             <div className="flex-1 min-w-0">
                                 {labelContent}
                             </div>
-                            {onOpenMapHub && (
+                            <div className="flex items-center gap-2 shrink-0">
                                 <button
                                     type="button"
-                                    onClick={onOpenMapHub}
-                                    className="flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-violet-600/20 to-indigo-600/20 hover:from-violet-600/35 hover:to-indigo-600/35 border border-violet-500/40 hover:border-violet-400 rounded-xl text-xs font-semibold text-violet-300 hover:text-white transition-all shadow-sm active:scale-95 cursor-pointer shrink-0"
-                                    title={t('configEditor.map.hubTitle', 'Open Curated Modded Maps Hub: browse popular maps, search CurseForge & 1-click install')}
+                                    onClick={() => syncOfficialMaps(true)}
+                                    disabled={isSyncingOfficialMaps}
+                                    className="flex items-center gap-1.5 px-2.5 py-1.5 bg-slate-800/70 hover:bg-slate-700/80 border border-slate-700 rounded-xl text-xs font-medium text-emerald-400 hover:text-emerald-300 transition-all cursor-pointer disabled:opacity-50"
+                                    title={t('dialogs.installServer.syncOfficialMapsTooltip', 'Check Steam for newly released official ASA maps and real artwork')}
                                 >
-                                    <Sparkles className="w-3.5 h-3.5 text-violet-400 animate-pulse" />
-                                    <span>✨ {t('configEditor.map.hub', 'Modded Maps Hub')}</span>
+                                    <RefreshCw className={cn("w-3.5 h-3.5", isSyncingOfficialMaps && "animate-spin")} />
+                                    <span className="hidden sm:inline">{t('dialogs.installServer.syncShort', 'Sync')}</span>
                                 </button>
-                            )}
+                                {onOpenMapHub && (
+                                    <button
+                                        type="button"
+                                        onClick={onOpenMapHub}
+                                        className="flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-violet-600/20 to-indigo-600/20 hover:from-violet-600/35 hover:to-indigo-600/35 border border-violet-500/40 hover:border-violet-400 rounded-xl text-xs font-semibold text-violet-300 hover:text-white transition-all shadow-sm active:scale-95 cursor-pointer shrink-0"
+                                        title={t('configEditor.map.hubTitle', 'Open Curated Modded Maps Hub: browse popular maps, search CurseForge & 1-click install')}
+                                    >
+                                        <Sparkles className="w-3.5 h-3.5 text-violet-400 animate-pulse" />
+                                        <span>✨ {t('configEditor.map.hub', 'Modded Maps Hub')}</span>
+                                    </button>
+                                )}
+                            </div>
                         </div>
 
                         <MapSelectorDropdown
@@ -1658,6 +1572,7 @@ const ConfigInput = memo(({
                             groupedOptions={groupedOptions}
                             handleChange={handleDropdownSelect}
                             matchedInstalledMod={matchedInstalledMod}
+                            mapMetadata={resolvedMapMetadata}
                         />
 
                         {/* Custom Map Text Input when custom selection or non-predefined map name */}
@@ -2076,6 +1991,10 @@ export default function ConfigEditor() {
     const { t, i18n } = useTranslation();
     const location = useLocation();
     const { servers, activeServer } = useServerStore();
+    const initOfficialMaps = useOfficialMapStore(s => s.initOfficialMaps);
+    useEffect(() => {
+        initOfficialMaps();
+    }, [initOfficialMaps]);
     const [selectedServerId, setSelectedServerId] = useState<number | null>(() => activeServer?.id || null);
 
     // Follow the active server only when its *id* changes. Depending on the object itself made the
@@ -2144,6 +2063,12 @@ export default function ConfigEditor() {
         GameUserSettings: CaseInsensitiveMap<CaseInsensitiveMap<string>>,
         Game: CaseInsensitiveMap<CaseInsensitiveMap<string>>
     }>({ GameUserSettings: new CaseInsensitiveMap(), Game: new CaseInsensitiveMap() });
+    const [savedRawText, setSavedRawText] = useState<{ gus: string; game: string }>({ gus: '', game: '' });
+
+    // Track whether each file was edited via the raw text editor or visual controls so switching
+    // between Raw <-> Visual/Levels/Stats tabs never drops pending edits or clobbers comments.
+    const rawModifiedRef = useRef<{ gus: boolean; game: boolean }>({ gus: false, game: false });
+    const visualModifiedRef = useRef<{ gus: boolean; game: boolean }>({ gus: false, game: false });
 
     // Initialize from navigation. Runs only when the navigation state changes — not on every
     // server list refresh, which used to override the server the user picked in the selector.
@@ -2183,7 +2108,10 @@ export default function ConfigEditor() {
                 Game: new CaseInsensitiveMap()
             });
             setRawText({ gus: '', game: '' });
+            setSavedRawText({ gus: '', game: '' });
             setSavedConfigs({ GameUserSettings: new CaseInsensitiveMap(), Game: new CaseInsensitiveMap() });
+            rawModifiedRef.current = { gus: false, game: false };
+            visualModifiedRef.current = { gus: false, game: false };
             try {
                 const [gusContent, gameContent] = await Promise.all([
                     readConfig(selectedServerId, 'GameUserSettings'),
@@ -2193,6 +2121,7 @@ export default function ConfigEditor() {
                 // Untouched copy of the files (before the migrations/back-fills below)
                 if (!cancelled) {
                     setSavedConfigs({ GameUserSettings: parseIniContent(gusContent), Game: parseIniContent(gameContent) });
+                    setSavedRawText({ gus: gusContent, game: gameContent });
                 }
                 const parsedGus = parseIniContent(gusContent);
                 const parsedGame = parseIniContent(gameContent);
@@ -2249,15 +2178,12 @@ export default function ConfigEditor() {
                     Game: parsedGame
                 });
 
-                // Raw editors need their text populated too (e.g. opened directly in raw mode
-                // or switched server while in raw mode); otherwise they show an empty file.
-                const mode = viewModeRef.current;
-                if (mode === 'gus' || mode === 'game') {
-                    setRawText({
-                        gus: generateIniContent(parsedGus),
-                        game: generateIniContent(parsedGame)
-                    });
-                }
+                // Preserve exact on-disk raw text so opening or switching to Raw INI tabs never
+                // loses comments, blank lines, or unedited formatting.
+                setRawText({
+                    gus: gusContent,
+                    game: gameContent
+                });
 
                 loadedServerIdRef.current = selectedServerId;
             } catch (err) {
@@ -2303,10 +2229,8 @@ export default function ConfigEditor() {
         setModifiedSettings(modified);
     };
 
-    // Switch between editor modes, keeping `configs` (all structured modes) and `rawText` (raw modes)
-    // in sync. Previously raw text was only regenerated when coming from 'visual', so going
-    // levels/stats → raw showed an empty file, and raw → visual then parsed that empty text and
-    // wiped every setting in the editor. Raw edits were also lost when leaving raw for levels/stats.
+    // Switch between editor modes, keeping `configs` (structured modes) and `rawText` (raw modes)
+    // in sync without discarding raw edits, deletions, comments, or formatting across tab switches.
     const switchViewMode = (target: typeof viewMode) => {
         if (viewMode === target) return;
         const leavingRaw = viewMode === 'gus' || viewMode === 'game';
@@ -2319,18 +2243,24 @@ export default function ConfigEditor() {
             };
             setConfigs(parsed);
             checkModifications(parsed);
-            // Optimization: Clear raw text from memory when leaving raw mode
-            setRawText({ gus: '', game: '' });
         } else if (!leavingRaw && enteringRaw) {
-            setRawText({
-                gus: generateIniContent(configs.GameUserSettings),
-                game: generateIniContent(configs.Game)
-            });
+            setRawText(prev => ({
+                gus: visualModifiedRef.current.gus ? generateIniContent(configs.GameUserSettings) : prev.gus,
+                game: visualModifiedRef.current.game ? generateIniContent(configs.Game) : prev.game
+            }));
+            visualModifiedRef.current = { gus: false, game: false };
         }
         setViewMode(target);
     };
 
     const handleUpdate = useCallback((source: 'GameUserSettings' | 'Game', section: string, key: string, val: string, defaultValue?: string) => {
+        if (source === 'GameUserSettings') {
+            visualModifiedRef.current.gus = true;
+            rawModifiedRef.current.gus = false;
+        } else {
+            visualModifiedRef.current.game = true;
+            rawModifiedRef.current.game = false;
+        }
         setConfigs(prev => {
             const fileMap = prev[source] || new CaseInsensitiveMap<CaseInsensitiveMap<string>>();
             const newFileMap = fileMap instanceof CaseInsensitiveMap
@@ -2390,24 +2320,16 @@ export default function ConfigEditor() {
 
     // Turn the editor state into the INI texts that would be written
     const buildSavePayload = () => {
+            const inRawMode = viewMode === 'gus' || viewMode === 'game';
+            const overwriteGus = inRawMode || (rawModifiedRef.current.gus && !visualModifiedRef.current.gus);
+            const overwriteGame = inRawMode || (rawModifiedRef.current.game && !visualModifiedRef.current.game);
+
             let gusString = rawText.gus;
             let gameString = rawText.game;
+            let parsedGus = overwriteGus ? parseIniContent(rawText.gus) : configs.GameUserSettings;
+            let parsedGame = overwriteGame ? parseIniContent(rawText.game) : configs.Game;
 
-            // Get parsed configs for extracting values
-            let parsedConfigs = configs;
-
-            // If in Raw Editor mode, use the text content. Otherwise (Visual, Stats, Levels, etc), use the parsed configs.
-            if (viewMode === 'gus' || viewMode === 'game') {
-                // Parse raw text to get current values to ensure we save what's in the text editor
-                parsedConfigs = {
-                    GameUserSettings: parseIniContent(rawText.gus),
-                    Game: parseIniContent(rawText.game)
-                };
-                gusString = rawText.gus;
-                gameString = rawText.game;
-            } else {
-                // For all other modes, generate INI from the current state maps
-                // Keep URL section in sync with ServerSettings so both sections reflect user port edits
+            if (!overwriteGus) {
                 const srv = configs.GameUserSettings.get('ServerSettings');
                 const url = configs.GameUserSettings.get('URL');
                 if (srv && url) {
@@ -2415,14 +2337,24 @@ export default function ConfigEditor() {
                     if (srv.has('QueryPort')) url.set('QueryPort', srv.get('QueryPort')!);
                 }
                 gusString = generateIniContent(configs.GameUserSettings);
-                gameString = generateIniContent(configs.Game);
+                parsedGus = configs.GameUserSettings;
             }
 
-            // Ensure Game.ini has the required section header even if empty
-            if (!gameString.includes('[/Script/ShooterGame.ShooterGameMode]')) {
-                gameString = '[/Script/ShooterGame.ShooterGameMode]\n' + gameString;
+            if (!overwriteGame) {
+                gameString = generateIniContent(configs.Game);
+                if (!gameString.includes('[/Script/ShooterGame.ShooterGameMode]')) {
+                    gameString = '[/Script/ShooterGame.ShooterGameMode]\n' + gameString;
+                }
+                parsedGame = configs.Game;
             }
-            return { parsedConfigs, gusString, gameString };
+
+            return {
+                parsedConfigs: { GameUserSettings: parsedGus, Game: parsedGame },
+                gusString,
+                gameString,
+                overwriteGus,
+                overwriteGame,
+            };
     };
 
     // Save is two-step: list what changed and ask for confirmation, then write
@@ -2437,7 +2369,11 @@ export default function ConfigEditor() {
             return;
         }
         const payload = buildSavePayload();
-        const changes = computeConfigChanges(payload.parsedConfigs, savedConfigs);
+        const changes = computeConfigChanges(payload.parsedConfigs, savedConfigs, {
+            includeDeletions: payload.overwriteGus || payload.overwriteGame,
+            rawGusChanged: payload.overwriteGus && payload.gusString !== savedRawText.gus,
+            rawGameChanged: payload.overwriteGame && payload.gameString !== savedRawText.game,
+        });
         if (changes.length === 0) {
             toast(t('configEditor.saveDialog.noChanges', 'No changes to save'), { icon: 'ℹ️' });
             return;
@@ -2445,7 +2381,7 @@ export default function ConfigEditor() {
         setPendingSave({ payload, changes });
     };
 
-    const performSave = async ({ parsedConfigs, gusString, gameString }: ReturnType<typeof buildSavePayload>, changes: PendingChange[]) => {
+    const performSave = async ({ parsedConfigs, gusString, gameString, overwriteGus, overwriteGame }: ReturnType<typeof buildSavePayload>, changes: PendingChange[]) => {
         if (!selectedServerId) return;
         setPendingSave(null);
         setIsLoading(true);
@@ -2454,11 +2390,11 @@ export default function ConfigEditor() {
             const gusChanged = changes.some(c => c.file === 'GameUserSettings');
             const gameChanged = changes.some(c => c.file === 'Game');
             await Promise.all([
-                gusChanged ? saveConfig(selectedServerId, 'GameUserSettings', gusString) : Promise.resolve(),
-                gameChanged ? saveConfig(selectedServerId, 'Game', gameString) : Promise.resolve(),
+                gusChanged ? saveConfig(selectedServerId, 'GameUserSettings', gusString, overwriteGus) : Promise.resolve(),
+                gameChanged ? saveConfig(selectedServerId, 'Game', gameString, overwriteGame) : Promise.resolve(),
             ]);
-            // What we just wrote is now the on-disk state (the backend merges, so keys missing here
-            // keep their previous saved value)
+
+            // Re-sync in-memory snapshots so subsequent saves & tab switches reflect what is now on disk
             setSavedConfigs(prev => {
                 const merge = (base: CaseInsensitiveMap<CaseInsensitiveMap<string>>, written: string) => {
                     const next = base.clone();
@@ -2469,8 +2405,33 @@ export default function ConfigEditor() {
                     }
                     return next;
                 };
-                return { GameUserSettings: merge(prev.GameUserSettings, gusString), Game: merge(prev.Game, gameString) };
+                return {
+                    GameUserSettings: gusChanged
+                        ? (overwriteGus ? parseIniContent(gusString) : merge(prev.GameUserSettings, gusString))
+                        : prev.GameUserSettings,
+                    Game: gameChanged
+                        ? (overwriteGame ? parseIniContent(gameString) : merge(prev.Game, gameString))
+                        : prev.Game,
+                };
             });
+            setConfigs(parsedConfigs);
+            checkModifications(parsedConfigs);
+            setSavedRawText(prev => ({
+                gus: gusChanged ? gusString : prev.gus,
+                game: gameChanged ? gameString : prev.game,
+            }));
+            setRawText(prev => ({
+                gus: gusChanged ? gusString : prev.gus,
+                game: gameChanged ? gameString : prev.game,
+            }));
+            if (gusChanged) {
+                rawModifiedRef.current.gus = false;
+                visualModifiedRef.current.gus = false;
+            }
+            if (gameChanged) {
+                rawModifiedRef.current.game = false;
+                visualModifiedRef.current.game = false;
+            }
 
             // Extract critical settings from the parsed configs and sync to database
             // This ensures settings are always saved even if INI parsing in backend fails
@@ -2699,14 +2660,14 @@ export default function ConfigEditor() {
             GameUserSettings: newConfigs.GameUserSettings,
             Game: newConfigs.Game
         });
+        visualModifiedRef.current = { gus: true, game: true };
+        rawModifiedRef.current = { gus: false, game: false };
 
-        // Update raw text if in raw mode
-        if (viewMode !== 'visual') {
-            setRawText({
-                gus: generateIniContent(newConfigs.GameUserSettings),
-                game: generateIniContent(newConfigs.Game)
-            });
-        }
+        // Keep raw text synchronized with applied preset
+        setRawText({
+            gus: generateIniContent(newConfigs.GameUserSettings),
+            game: generateIniContent(newConfigs.Game)
+        });
 
         setCurrentPreset(preset.id);
         toast.success(t('configEditor.toasts.presetApplied', { name: preset.name }));
@@ -2799,6 +2760,20 @@ export default function ConfigEditor() {
             issues.push({
                 type: 'warning',
                 message: t('configEditor.validation.pveOfflinePvpConflict', 'PvE Mode is enabled alongside Prevent Offline PvP. Offline PvP protection is redundant in PvE mode — consider disabling it to avoid confusion.')
+            });
+        }
+
+        // 5. MaxDifficulty vs OverrideOfficialDifficulty Conflict
+        const maxDifficulty = getValue('GameUserSettings', 'ServerSettings', 'MaxDifficulty');
+        const overrideDiff = parseFloat(getValue('GameUserSettings', 'ServerSettings', 'OverrideOfficialDifficulty'));
+        if (maxDifficulty.toLowerCase() === 'true' && !Number.isNaN(overrideDiff) && Math.abs(overrideDiff - 5.0) > 0.001) {
+            issues.push({
+                type: 'warning',
+                message: t(
+                    'configEditor.validation.maxDifficultyConflict',
+                    'MaxDifficulty is enabled (caps wild dino max level at 150 / difficulty 5.0), overriding OverrideOfficialDifficulty ({{value}}). Disable MaxDifficulty to apply custom max wild dino levels.',
+                    { value: overrideDiff }
+                )
             });
         }
 
@@ -3285,10 +3260,15 @@ export default function ConfigEditor() {
                         </div>
                         <CodeEditor
                             value={viewMode === 'gus' ? rawText.gus : rawText.game}
-                            onChange={(val) => setRawText(prev => ({
-                                ...prev,
-                                [viewMode as 'gus' | 'game']: val
-                            }))}
+                            onChange={(val) => {
+                                const fileKey = viewMode === 'gus' ? 'gus' : 'game';
+                                rawModifiedRef.current[fileKey] = true;
+                                visualModifiedRef.current[fileKey] = false;
+                                setRawText(prev => ({
+                                    ...prev,
+                                    [fileKey]: val
+                                }));
+                            }}
                             className="h-full shadow-2xl"
                         />
                     </div>

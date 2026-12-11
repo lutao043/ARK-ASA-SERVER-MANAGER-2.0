@@ -5,6 +5,55 @@ All notable changes to the ARK ASA Server Manager are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.6.37] — 2026-12-06
+
+### Fixed & Added
+- **🔧 Fix Server Updates Stalling at 2% (`Stopping server process to release binaries...`)**:
+  - Fixed a permanent reentrant `state.db` `SRWLOCK` deadlock in `stop_server_with_reason` -> `kill_processes_on_ports_for_server_with_pids` when updating a stopped or untracked server, and eliminated `processes <-> state.db` ABBA lock-order inversions across `monitor_processes`, `is_running`, and `move_server`.
+  - Wrapped Windows OS subprocess checks (`tasklist`, `netstat`, `taskkill`) with bounded 8s piped timeouts (`run_command_output_with_timeout`), added a 30s `tokio::time::timeout` around the pre-update `spawn_blocking` stop with explicit binary lock release wait and `4.0%` transition status (`"Server process stopped. Preparing update..."`).
+- **⚙️ Fix `MaxDifficulty=True` Lowercase Drift & Visual Validation**:
+  - Preserved ARK's PascalCase boolean literals (`True` / `False`) on server start in `ConfigGenerator::generate_config_for_type` via `IniParser::normalize_known_bool_entries`, safely normalizing drifted lowercase `true` / `false` values in `[ServerSettings]` and `[/Script/ShooterGame.ShooterGameMode]` while leaving free-text keys, passwords, and structs untouched.
+  - Fixed `?bDisableAntiSpeedHack=True` launch argument casing in ASE launcher (`ase/services/launcher.rs`), exposed **Max Difficulty** toggles in both ASA (`configMappings.ts`) and ASE (`IniVisualEditor.tsx`), and added `MaxDifficulty` vs. `OverrideOfficialDifficulty` conflict warnings in `ConfigEditor.tsx` and `ase/ini_validator.rs`.
+- **🖥️ Same-PC Host + Play Readiness, Steam Client Folder Protection & Loopback Connect Guide**:
+  - Added live RAM and target drive readiness checks (`get_install_system_specs`, `system_analyzer.rs`, `run_diagnostics`) showing `16 GB` minimum vs. `32 GB+` Same-PC Host + Play advisories and `65 GB+` free disk checks inside `InstallServerDialog` Step 4 and System Diagnostics.
+  - Added `detect_steam_client_install` guard in `preview_import_settings`, `import_server`, `import_ase_server`, and `ImportServerDialog` to prevent selecting a Steam game client folder (`AppID 2399830` / `346110`) as a dedicated server target while directing users to **Deploy New Server** (`AppID 2430930` / `376030`) and **Import Save** for Singleplayer / Non-Dedicated world migration.
+  - Added one-click `open 127.0.0.1:<gamePort>` copy controls and NAT-loopback/firewall guidance in `ServerOverviewModal` and `PortForwardingGuide`.
+- **🖼️ Fix Solid Gray Window on Launch (Linux WebKitGTK & Windows WebView2)**:
+  - Set `WEBKIT_DISABLE_DMABUF_RENDERER=1` by default when unset on Linux in `main.rs` (plus `WEBKIT_DISABLE_COMPOSITING_MODE=1` and `LIBGL_ALWAYS_SOFTWARE=1` under `--safe-mode` / `--disable-gpu`), removed `--renderer-process-limit=1` from `tauri.conf.json` to prevent Windows WebView2 renderer crashes, added native `#0a0d14` window `backgroundColor`, an initial dark boot shell in `index.html`, synchronous startup error fallback UI in `main.tsx`, and troubleshooting docs in `LINUX_SETUP.md`.
+
+---
+
+## [4.6.36] — 2026-12-04
+
+### Added & Fixed
+- **🗺️ Official ASA Map Catalog, Genuine Steam Artwork & Automatic DLC Discovery**:
+  - Replaced generated placeholder artwork with bundled genuine Steam Store artwork (`.jpg`) for all 12 released official maps (`TheIsland_WP`, `ScorchedEarth_WP`, `TheCenter_WP`, `Aberration_WP`, `Extinction_WP`, `Astraeos_WP`, `Ragnarok_WP`, `Valguero_WP`, `LostColony_WP`, `Genesis_WP`, `Dragontopia_WP`, and `ClubARK_WP` / `BobsMissions_WP`).
+  - Reclassified **Dragontopia** (`Dragontopia_WP`), **Astraeos** (`Astraeos_WP`), and **Lost Colony** (`LostColony_WP`) into Official DLC Expansions, removed duplicate `asa_dragontopia` from mod presets, and added `BobsMissions_WP` alias support.
+  - Added automatic Steam Store official DLC discovery (`official_maps.rs`), SQLite `official_maps` persistence, local `official_maps_cache` image caching, startup background sync (`official-maps-updated`), local `*_WP.umap` detection, Rust `DYNAMIC_OFFICIAL_MAPS` registry lookup, `useOfficialMapStore`, and **Sync Official Maps** UI controls across Config Editor, Install Server Dialog, Visual Cluster Builder, and Mod Map Hub.
+- **📁 Server Folder Rename & Storage Relocation Hardening (`move_server` / `MoveServerDialog` / Install Wizards)**:
+  - Hardened backend `move_server` (ASA & ASE) with leaf folder validation, Windows reserved filename checks, active PID and install/update guards, OS file/log watcher stop & restart, two-step NTFS case-only rename without data loss, same-volume atomic rename retries (avoiding slow cross-drive copy fallbacks), cross-drive disk space checks/symlink/empty-dir/rollback handling, DB path uniqueness checks, and `is_ase` progress filtering.
+  - Improved `MoveServerDialog` so `Browse Folder...` preserves custom folder names, added independent Base Directory and Folder Name fields with live validation and instant vs. cross-drive feedback, added independent **Server Folder Name** fields in ASA `InstallServerDialog` and ASE `ASEInstallWizard`, prevented card-collapse click bubbling, added Dashboard folder rename access, added ASE move progress UI, and updated English (`en.json`) and German (`de.json`) translations.
+- **🔧 Fix SteamCMD Auto-Updater Hangs, Stall Watchdogs & Process Manager**:
+  - Fixed ASA auto-updater hanging at *"Starting SteamCMD wrapper process..."* by scoping process cleanup to managed SteamCMD paths and tracked PIDs, preserving `AppData/steamcmd` unless disk space is critically low, bootstrapping SteamCMD cleanly (`+quit` with null stdin), adding `StreamChunkSplitter` progress parsing, adding overall and 360s disk/log stall watchdogs, terminating timed-out Windows process trees, offloading pre-update backups off the async runtime, and fixing `process_manager.rs` mutex-drop shutdown synchronization.
+  - Fixed ASE scheduled update AppID (`376030`) and added `perform_ase_server_update`, along with `isUpdateInProgressError` and `formatInstallStage` UI error/stage formatting.
+
+---
+
+## [4.6.35] — 2026-11-26
+
+### Fixed & Improved
+- **🧩 Fix Official Event Mods & Remove Legacy ASE `-activeevent=` Flags**:
+  - Fixed filtering that excluded official CurseForge event mods (such as Turkey Trial `927083` and Love Ascended `927084`) from `ActiveMods` and `-mods=`.
+  - Replaced legacy ASE `-activeevent=` toggles in ASA Boot Launch Parameters with official Studio Wildcard CurseForge event mod toggles and stripped legacy flags at launch.
+- **🛡️ Fix Cloned Servers Starting Multiple Instances & Shutdown Restart Loops**:
+  - Hardened `clone_server` and `clone_ase_server` with unique `install_path` checks, non-colliding Game/Query/RCON ports across ASA and ASE, synchronized `[ServerSettings]`/`[URL]`/`[SessionSettings]`, boundary-safe path matching, port/PID exclusion guards, and Guardian intentional-stop synchronization.
+- **📝 Fix Raw INI Editor Saving & Tab-Switch Persistence**:
+  - Added raw overwrite persistence to `save_config` and preserved raw edits across Raw / Visual / Levels / Stats tab switches.
+- **🌐 Community Maps & Localization**:
+  - Added community map presets (`TheVolcano_WP`, `Nyrandil_WP`, `Bjarnheim_WP`), direct `INSTALLATIONSPFAD` rename/move support, and Khmer (`ភាសាខ្មែរ`) UI language support.
+
+---
+
 ## [4.6.34] — 2026-11-03
 
 ### Fixed & Improved

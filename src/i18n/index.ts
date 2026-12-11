@@ -15,6 +15,7 @@ import ko from './locales/ko.json';
 import zhCN from './locales/zh-CN.json';
 import zhTW from './locales/zh-TW.json';
 import ta from './locales/ta.json';
+import km from './locales/km.json';
 
 export const supportedLanguages = [
     { code: 'en', name: 'English', nativeName: 'English', flag: '🇬🇧' },
@@ -30,6 +31,7 @@ export const supportedLanguages = [
     { code: 'zh-CN', name: 'Simplified Chinese', nativeName: '简体中文', flag: '🇨🇳' },
     { code: 'zh-TW', name: 'Traditional Chinese', nativeName: '繁體中文', flag: '🇹🇼' },
     { code: 'ta', name: 'Tamil', nativeName: 'தமிழ்', flag: '🇮🇳' },
+    { code: 'km', name: 'Khmer', nativeName: 'ភាសាខ្មែរ', flag: '🇰🇭' },
 ] as const;
 
 export type LanguageCode = typeof supportedLanguages[number]['code'];
@@ -77,6 +79,7 @@ i18n
             'zh-CN': { translation: zhCN },
             'zh-TW': { translation: zhTW },
             ta: { translation: ta },
+            km: { translation: km },
         },
         supportedLngs: languageCodes,
         fallbackLng: 'en',
@@ -95,13 +98,18 @@ i18n
         returnEmptyString: false,
     });
 
-/** Keep <html lang> in sync so CJK fonts, hyphenation and screen readers behave. */
-const syncDocumentLanguage = (lng: string) => {
+/**
+ * Keep <html lang> / data-lang in sync so CJK/Khmer fonts, hyphenation and screen
+ * readers behave, and map the resolved code to a bundled locale when possible.
+ */
+const applyDocumentLanguage = (lng?: string) => {
     if (typeof document === 'undefined') return;
-    document.documentElement.lang = normalizeLanguage(lng) ?? lng;
+    const resolved = normalizeLanguage(lng) ?? lng ?? 'en';
+    document.documentElement.lang = resolved;
+    document.documentElement.setAttribute('data-lang', resolved);
+    document.documentElement.classList.toggle('lang-km', resolved.split('-')[0] === 'km');
 };
 
-i18n.on('languageChanged', syncDocumentLanguage);
-syncDocumentLanguage(i18n.language);
-
+i18n.on('languageChanged', applyDocumentLanguage);
+applyDocumentLanguage(i18n.language);
 export default i18n;
