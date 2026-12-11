@@ -1,4 +1,5 @@
 import { type ClassValue, clsx } from 'clsx';
+import i18n from '../i18n';
 import { twMerge } from 'tailwind-merge';
 
 export function cn(...inputs: ClassValue[]) {
@@ -161,22 +162,22 @@ export function sanitizeFolderNameInput(raw: string): string {
 /** Validates a standalone server folder name (returns error string or null if valid). */
 export function validateFolderName(name: string): string | null {
     if (!name || !name.trim()) {
-        return 'Folder name cannot be empty.';
+        return i18n.t('helpers.folderName.empty');
     }
     if (name === '.' || name === '..') {
-        return "Folder name cannot be '.' or '..'.";
+        return i18n.t('helpers.folderName.dotOnly');
     }
     if (name.endsWith('.') || name.endsWith(' ')) {
-        return 'Folder name cannot end with a period or space.';
+        return i18n.t('helpers.folderName.trailing');
     }
     for (const ch of name) {
         if (ch.charCodeAt(0) < 32 || '<>:"/\\|?*'.includes(ch)) {
-            return 'Folder name contains invalid characters (< > : " / \\ | ? *).';
+            return i18n.t('helpers.folderName.invalidChars');
         }
     }
     const stem = name.split('.')[0].toUpperCase();
     if (WINDOWS_RESERVED_NAMES.has(stem)) {
-        return `'${name}' is a reserved Windows folder name.`;
+        return i18n.t('helpers.folderName.reserved', { name });
     }
     return null;
 }

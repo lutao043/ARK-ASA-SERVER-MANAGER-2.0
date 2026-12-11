@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import i18n from '../i18n';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import toast from 'react-hot-toast';
@@ -97,14 +98,14 @@ export const useOfficialMapStore = create<OfficialMapStoreState>((set, get) => (
                 get().applyRecords(res.maps, res.newlyDiscovered || [], res.lastSyncedAt);
             }
             if (res?.newlyDiscovered && res.newlyDiscovered.length > 0) {
-                toast.success(`New official map(s) detected: ${res.newlyDiscovered.join(', ')}`);
+                toast.success(i18n.t('officialMaps.newDiscovered', { maps: res.newlyDiscovered.join(', ') }));
             } else {
-                toast.success('Official map catalog synced with Steam.');
+                toast.success(i18n.t('officialMaps.synced'));
             }
             return res;
         } catch (err) {
             console.error('Failed to sync official maps:', err);
-            toast.error(`Official map sync failed: ${err}`);
+            toast.error(i18n.t('officialMaps.syncFailed', { error: String(err) }));
             return null;
         } finally {
             set({ isSyncing: false });

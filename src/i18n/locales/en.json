@@ -686,7 +686,8 @@
       "hideTroubleshoot": "Hide Guide",
       "lanLabel": "Local Network (LAN)",
       "troubleshoot": "Troubleshoot",
-      "wanLabel": "Public Internet (WAN)"
+      "wanLabel": "Public Internet (WAN)",
+      "preparingUpdate": "Preparing server update pipeline..."
     },
     "diagnostics": {
       "process": "Game Process",
@@ -721,7 +722,8 @@
       "syncedFromIni": "Synced from INI: Max Players: {{maxPlayers}}, IP: {{ip}}, RCON: {{rcon}}",
       "syncing": "Syncing settings from disk / Beacon...",
       "updateOnStartDisabled": "Update on Start disabled",
-      "updateOnStartEnabled": "Update on Start enabled"
+      "updateOnStartEnabled": "Update on Start enabled",
+      "updateAlreadyInProgress": "Server update is already in progress."
     },
     "modCache": {
       "mustBeStopped": "Server must be stopped before clearing mod cache.",
@@ -2343,7 +2345,8 @@
       "entries_one": "{{count}} entry",
       "entries_other": "{{count}} entries",
       "confirm_one": "Save {{count}} change",
-      "confirm_other": "Save {{count}} changes"
+      "confirm_other": "Save {{count}} changes",
+      "removed": "(removed)"
     }
   },
   "modManager": {
@@ -5159,7 +5162,10 @@
         "comingSoon": "Coming {{date}}",
         "premium": "Premium mod map",
         "genesis1": "Simulation with unique biomes and missions",
-        "clubArk": "Social hub with mini-games"
+        "clubArk": "Social hub with mini-games",
+        "theVolcano": "Volcanic overhaul with active calderas & hot springs",
+        "nyrandil": "Enchanted fantasy realm with massive redwoods & dungeons",
+        "bjarnheim": "144km² Nordic fantasy map inspired by Skyrim"
       },
       "officialMaps": "Official Maps",
       "premiumMaps": "Premium Mod Maps",
@@ -6433,7 +6439,19 @@
     "restarting": "Restarting server with updated boot parameters...",
     "safetyBannerDescRich": "Parameters added here are directly passed to <0>ArkAscendedServer.exe</0> on boot. Use visual flag toggles below to prevent syntax typos.",
     "saveFailed": "Failed to save settings: {{error}}",
-    "savedSuccess": "Boot Launch Parameters saved successfully"
+    "savedSuccess": "Boot Launch Parameters saved successfully",
+    "asaEventsNoticeDesc": "Unlike legacy ARK: Survival Evolved, ARK: Survival Ascended does not use -activeevent command line arguments. Official holiday events (e.g. Turkey Trial, Winter Wonderland, Love Evolved) are distributed as CurseForge mods. Enable official event mods in the Mod Manager to include them in the server -mods= parameter.",
+    "asaEventsNoticeTitle": "ARK: Survival Ascended Seasonal Events",
+    "cleanedLegacyEventFlags": "Removed legacy -activeevent flags",
+    "cleanLegacyEventFlags": "Remove Legacy -activeevent Flags",
+    "cleanNow": "Clean Now",
+    "eventModDisabled": "{{name}} event mod ({{id}}) disabled",
+    "eventModEnabled": "{{name}} event mod ({{id}}) enabled in -mods=",
+    "eventModFailed": "Failed to toggle event mod: {{error}}",
+    "goToModManager": "Open Mod Manager",
+    "legacyEventDesc": "ARK: Survival Ascended does not support -activeevent arguments. Official seasonal events (like Turkey Trial) are CurseForge mods that should be enabled in the Mod Manager.",
+    "legacyEventTitle": "Legacy -activeevent switch detected",
+    "noFlagsFound": "No flags match your filter criteria."
   },
   "advancedConfig": {
     "activeLive": "ACTIVE • Live on Server",
@@ -11644,5 +11662,19 @@
     "sortCreatedDate": "Created Date",
     "sortLastStarted": "Last Started",
     "showing": "Showing <b>{{filtered}}</b> of <b>{{total}}</b> servers"
+  },
+  "officialMaps": {
+    "newDiscovered": "New official map(s) detected: {{maps}}",
+    "synced": "Official map catalog synced with Steam.",
+    "syncFailed": "Official map sync failed: {{error}}"
+  },
+  "helpers": {
+    "folderName": {
+      "empty": "Folder name cannot be empty.",
+      "dotOnly": "Folder name cannot be '.' or '..'.",
+      "trailing": "Folder name cannot end with a period or space.",
+      "invalidChars": "Folder name contains invalid characters (< > : \" / \\ | ? *).",
+      "reserved": "'{{name}}' is a reserved Windows folder name."
+    }
   }
 }

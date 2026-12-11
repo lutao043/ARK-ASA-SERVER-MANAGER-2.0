@@ -623,7 +623,15 @@
       "currentLocation": "当前文件夹路径",
       "newLocation": "新路径预览",
       "destinationDirectory": "目标目录",
-      "folderNamePlaceholder": "例如 server1、TheIsland…"
+      "folderNamePlaceholder": "例如 server1、TheIsland…",
+      "baseDirectory": "基础目录",
+      "baseRequired": "基础目录不能为空。",
+      "bulkPreview": "目标路径",
+      "unchangedHint": "目标路径与当前路径相同——请修改文件夹名或基础目录。",
+      "caseRenameHint": "同一磁盘内仅改大小写时立即重命名",
+      "instantRenameHint": "同一磁盘内立即移动 / 重命名（不复制文件）",
+      "crossDriveHint": "跨磁盘复制并校验后移动（目标磁盘需有足够可用空间）",
+      "bulkDuplicateFolder": "选中的多个服务器使用了相同的文件夹名“{{folder}}”。请先单独重命名其中一个。"
     },
     "conflicts": {
       "hardTitle": "严重端口冲突",
@@ -679,7 +687,8 @@
       "hideTroubleshoot": "隐藏指南",
       "lanLabel": "本地网络（LAN）",
       "troubleshoot": "故障排查",
-      "wanLabel": "公网（WAN）"
+      "wanLabel": "公网（WAN）",
+      "preparingUpdate": "正在准备服务器更新流程…"
     },
     "diagnostics": {
       "process": "游戏主程序",
@@ -714,7 +723,8 @@
       "syncedFromIni": "已从 INI 同步：最大玩家数：{{maxPlayers}}，IP：{{ip}}，RCON：{{rcon}}",
       "syncing": "正在从磁盘 / Beacon 同步设置…",
       "updateOnStartDisabled": "启动时更新已关闭",
-      "updateOnStartEnabled": "启动时更新已开启"
+      "updateOnStartEnabled": "启动时更新已开启",
+      "updateAlreadyInProgress": "服务器更新已在进行中。"
     },
     "modCache": {
       "mustBeStopped": "清理模组缓存前请先停止服务器。",
@@ -744,7 +754,7 @@
       "editRawIni": "编辑原始 INI 文件",
       "syncFromIni": "从 INI / Beacon 同步",
       "fileManager": "文件管理",
-      "moveServer": "移动服务器",
+      "moveServer": "移动 / 重命名文件夹",
       "cloneServer": "克隆服务器",
       "exportTemplate": "导出为模板",
       "clearModCache": "清除模组缓存",
@@ -904,7 +914,8 @@
       "tamingConflict": "已关闭驯服功能，但驯服速度倍率仍大于 1.0（该倍率将不会生效）。",
       "friendlyFireConflict": "PvE 友军伤害已禁用，但相关倍率已被修改（倍率将不会生效）。",
       "xpWarning": "检测到极端经验倍率（> 50x）。可能导致不稳定或升级进度异常。",
-      "pveOfflinePvpConflict": "当前同时启用了 PvE 模式和“防止离线 PvP”。在 PvE 模式下离线保护是多余的，建议关闭以避免混淆。"
+      "pveOfflinePvpConflict": "当前同时启用了 PvE 模式和“防止离线 PvP”。在 PvE 模式下离线保护是多余的，建议关闭以避免混淆。",
+      "maxDifficultyConflict": "已启用 MaxDifficulty（野生恐龙最高等级限制为 150 / 难度 5.0），会覆盖 OverrideOfficialDifficulty（{{value}}）。要应用自定义的野生恐龙最高等级，请关闭 MaxDifficulty。"
     },
     "emptyState": {
       "title": "没有找到设置",
@@ -2335,7 +2346,8 @@
       "entries_one": "{{count}} 个条目",
       "entries_other": "{{count}} 个条目",
       "confirm_one": "保存 {{count}} 项更改",
-      "confirm_other": "保存 {{count}} 项更改"
+      "confirm_other": "保存 {{count}} 项更改",
+      "removed": "（已移除）"
     },
     "gusIni": "GameUserSettings.ini"
   },
@@ -4407,7 +4419,9 @@
           "content": "保存设置。部分路由器可能需要重启后更改才会生效。",
           "verify": "保存后，用上方的端口状态检查器验证效果。"
         }
-      }
+      },
+      "samePcTitle": "在同一台电脑上开服又游玩？",
+      "samePcDesc": "许多家用路由器不支持对你自己的公网 IP 做 NAT 回环。要在同一台电脑上加入自己的服务器，请在主菜单打开 ARK 游戏内控制台（~），执行 open 127.0.0.1:7777（换成你的服务器游戏端口）。请确认 Windows 防火墙允许服务器程序接收 UDP/TCP 入站流量；如果游戏与服务器同时运行，需准备 32 GB 以上内存与独立的服务器文件（AppID 2430930，约 60 GB 以上）。"
     },
     "autoSave": "自动保存",
     "autoSaving": "正在自动保存…",
@@ -5152,7 +5166,11 @@
         "temptressLagoon": "Temptress Lagoon",
         "reverence": "Reverence",
         "crystalIsles": "Crystal Isles",
-        "lostIsland": "Lost Island"
+        "lostIsland": "Lost Island",
+        "theVolcano": "The Volcano",
+        "nyrandil": "Nyrandil",
+        "bjarnheim": "Bjarnheim",
+        "dragontopia": "Dragontopia"
       },
       "mapDescriptions": {
         "original": "原汁原味的 ARK 体验",
@@ -5166,7 +5184,10 @@
         "comingSoon": "{{date}} 上线",
         "premium": "付费模组地图",
         "genesis1": "拥有独特生物群系与任务的模拟世界",
-        "clubArk": "带小游戏的社交中心"
+        "clubArk": "带小游戏的社交中心",
+        "theVolcano": "火山全面重制，含活跃火山口与温泉",
+        "nyrandil": "魔法奇幻世界，拥有巨型红杉与地下城",
+        "bjarnheim": "144 km² 的北欧奇幻地图，灵感取自 Skyrim"
       },
       "officialMaps": "官方地图",
       "premiumMaps": "付费模组地图",
@@ -5291,7 +5312,21 @@
         "disk": "确保至少有 60 GB 可用磁盘空间",
         "internet": "确认网络连接稳定",
         "path": "安装路径避免包含特殊字符或空格"
-      }
+      },
+      "folderName": "服务器文件夹名称",
+      "syncFromProfile": "与配置档案名称同步",
+      "syncOfficialMaps": "同步官方地图",
+      "syncOfficialMapsTooltip": "从 Steam 检查新上线的 ASA 官方地图与真实封面",
+      "syncingMaps": "同步中…",
+      "syncShort": "同步",
+      "badgeNew": "新",
+      "systemReadiness": "系统与同机运行就绪检查",
+      "systemMemory": "系统内存（总计 / 可用）",
+      "targetDriveFree": "目标磁盘可用空间",
+      "ramBelow16Warning": "检测到内存不足 16 GB。ASA 专用服务器在独立主机上需要 16 GB 以上内存（若同时在本机游玩则需 32 GB 以上）。",
+      "ramSamePcWarning": "同机开服并游玩提示：要同时流畅运行 ASA 专用服务器与游戏客户端，建议 32 GB 以上内存。",
+      "diskBelow65Warning": "目标磁盘可用空间不足 65 GB。专用服务器文件约需 60 GB 以上，另外还要留给存档与更新。",
+      "clientReuseNote": "Steam 游戏客户端文件（AppID 2399830）无法直接作为专用服务器运行。在此安装完成后，可通过“导入存档”迁移已有的单人 / 非专用世界。"
     },
     "importServer": {
       "title": "导入现有服务器",
@@ -5336,7 +5371,8 @@
       "players": "玩家",
       "queryPort": "查询端口",
       "rconPort": "RCON 端口",
-      "serverType": "服务器类型"
+      "serverType": "服务器类型",
+      "clientFolderDetected": "检测到 Steam 游戏客户端目录（无法直接导入）"
     },
     "importSave": {
       "title": "导入单人存档",
@@ -5624,7 +5660,8 @@
       "pt": "葡萄牙语（Português）",
       "ru": "俄语（Русский）",
       "tr": "土耳其语（Türkçe）",
-      "zh": "中文"
+      "zh": "中文",
+      "km": "高棉语（ភាសាខ្មែរ）"
     },
     "pluginVersion": "插件版本：{{version}}",
     "providers": {
@@ -6424,7 +6461,19 @@
     "restarting": "正在使用更新后的启动参数重启服务器…",
     "safetyBannerDescRich": "此处添加的参数会在启动时直接传递给 <0>ArkAscendedServer.exe</0>。请使用下方的可视化开关，避免出现语法拼写错误。",
     "saveFailed": "保存设置失败：{{error}}",
-    "savedSuccess": "启动参数已成功保存"
+    "savedSuccess": "启动参数已成功保存",
+    "asaEventsNoticeDesc": "与经典的 ARK: Survival Evolved 不同，ARK: Survival Ascended 不再使用 -activeevent 命令行参数。官方节日活动（如 Turkey Trial、Winter Wonderland、Love Evolved）以 CurseForge 模组形式发布。请在模组管理中启用官方活动模组，它们才会被加入服务器的 -mods= 参数。",
+    "asaEventsNoticeTitle": "ARK: Survival Ascended 季节性活动",
+    "cleanedLegacyEventFlags": "已移除遗留的 -activeevent 参数",
+    "cleanLegacyEventFlags": "移除遗留的 -activeevent 参数",
+    "cleanNow": "立即清理",
+    "eventModDisabled": "已停用 {{name}} 活动模组（{{id}}）",
+    "eventModEnabled": "已在 -mods= 中启用 {{name}} 活动模组（{{id}}）",
+    "eventModFailed": "切换活动模组失败：{{error}}",
+    "goToModManager": "打开模组管理",
+    "legacyEventDesc": "ARK: Survival Ascended 不支持 -activeevent 参数。官方季节性活动（如 Turkey Trial）是 CurseForge 模组，应到模组管理中启用。",
+    "legacyEventTitle": "检测到遗留的 -activeevent 开关",
+    "noFlagsFound": "没有符合筛选条件的参数。"
   },
   "advancedConfig": {
     "activeLive": "生效中 • 已应用于服务器",
@@ -8507,7 +8556,11 @@
     "showPassword": "显示密码",
     "standalone": "独立模式",
     "storagePaths": "存储与文件路径",
-    "viewAdminGuide": "查看游戏内管理员与作弊指南"
+    "viewAdminGuide": "查看游戏内管理员与作弊指南",
+    "samePcCommand": "同机连接命令",
+    "samePcDesc": "如果公网 IP 因路由器 NAT 回环无法使用，请在主菜单打开 ARK 控制台（~），执行 open 127.0.0.1:{{port}}（ASA 服务器与游戏同时运行需要 32 GB 以上内存）。",
+    "samePcTitle": "在同一台电脑上游玩？",
+    "copySamePcCommand": "复制 open 127.0.0.1:{{port}}"
   },
   "serverSelect": {
     "placeholder": "选择服务器"
@@ -10645,7 +10698,8 @@
       "toggleConsole": "切换控制台",
       "toggleTimestamps": "切换时间戳",
       "waitingOutput": "正在等待 SteamCMD 输出…",
-      "sessionNamePlaceholder": "我的 ASE 服务器"
+      "sessionNamePlaceholder": "我的 ASE 服务器",
+      "baseDir": "基础目录"
     },
     "levelGenerator": {
       "applyDinoRamp": "应用恐龙 XP 曲线",
@@ -11687,5 +11741,19 @@
     "sortCreatedDate": "创建日期",
     "sortLastStarted": "最近启动",
     "showing": "共 <b>{{total}}</b> 台服务器，显示其中的 <b>{{filtered}}</b> 台"
+  },
+  "officialMaps": {
+    "newDiscovered": "检测到新的官方地图：{{maps}}",
+    "synced": "官方地图目录已与 Steam 同步。",
+    "syncFailed": "官方地图同步失败：{{error}}"
+  },
+  "helpers": {
+    "folderName": {
+      "empty": "文件夹名称不能为空。",
+      "dotOnly": "文件夹名称不能是“.”或“..”。",
+      "trailing": "文件夹名称不能以句点或空格结尾。",
+      "invalidChars": "文件夹名称包含非法字符（< > : \" / \\ | ? *）。",
+      "reserved": "“{{name}}”是 Windows 保留文件夹名。"
+    }
   }
 }
